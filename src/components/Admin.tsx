@@ -1,591 +1,310 @@
-import { useState, useEffect } from 'react'
-import {
-  Container,
-  Title,
-  Button,
-  FileButton,
-  SimpleGrid,
-  Card,
-  Image as MantineImage,
-  Text,
-  Group,
-  Badge,
-  ActionIcon,
-  Loader,
-  Stack,
-  Notification,
-  Box,
-  Paper,
-  NumberInput,
-  Divider,
-  Select,
-  Modal,
-  TextInput,
-  Textarea,
-  Chip,
-} from '@mantine/core'
-import { IconUpload, IconEye, IconEyeOff, IconTrash, IconPhoto, IconPlayerPlay, IconClock, IconFolder, IconFolderPlus } from '@tabler/icons-react'
-import { useWebSocket } from '../context/WebSocketContext'
-import UpdatePanel from './UpdatePanel'
-import './Admin.css'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Banner, Button, Spinner, useMediaQuery } from '@var-ui/react'
+import { cx } from 'typestyles'
+import { useWebSocket, type Image } from '../context/WebSocketContext'
+import { photosGlyph, slidersGlyph, tvGlyph } from '../icons'
+import { connection, page } from './admin/admin.styles'
+import { BottomTabs } from './admin/BottomTabs'
+import { notify, NOT_CONNECTED } from './admin/notify'
+import { WIDE_QUERY } from './admin/Sheet'
+import { api, errorMessage } from './admin/api'
+import { FrameSection } from './admin/FrameSection'
+import { PhotoSheet } from './admin/PhotoSheet'
+import { PhotosSection } from './admin/PhotosSection'
+import { SlideshowSection } from './admin/SlideshowSection'
+import { useUploader, type UploadSummary } from './admin/useUploader'
 
-type TimeUnit = 'seconds' | 'minutes' | 'hours'
+type Tab = 'photos' | 'slideshow' | 'frame'
+const TABS: Tab[] = ['photos', 'slideshow', 'frame']
 
-function Admin() {
-  const { 
-    images, 
-    collections, 
-    slideshowState, 
-    connected,
-    setCurrentImage,
-    setDuration: wsSetDuration,
-    setActiveCollection: wsSetActiveCollection,
-  } = useWebSocket()
+function readTab(): Tab {
+  const hash = window.location.hash.slice(1)
+  return (TABS as string[]).includes(hash) ? (hash as Tab) : 'photos'
+}
 
-  const [uploading, setUploading] = useState(false)
-  const [notification, setNotification] = useState<string | null>(null)
-  const [files, setFiles] = useState<File[]>([])
-  const [durationValue, setDurationValue] = useState(2)
-  const [durationUnit, setDurationUnit] = useState<TimeUnit>('minutes')
-  const [filterCollectionId, setFilterCollectionId] = useState<string | null>(null)
-  const [createCollectionOpen, setCreateCollectionOpen] = useState(false)
-  const [newCollectionName, setNewCollectionName] = useState('')
-  const [newCollectionDescription, setNewCollectionDescription] = useState('')
-
-  const showNotification = (message: string) => {
-    setNotification(message)
-    setTimeout(() => setNotification(null), 3000)
-  }
-
-  // Sync duration UI with server state
+/** The phone tab, kept in the URL hash so a reload (or the back button) lands in the same place. */
+function useTab() {
+  const [tab, setTabState] = useState<Tab>(readTab)
   useEffect(() => {
-    const { value, unit } = convertMsToValueAndUnit(slideshowState.duration)
-    setDurationValue(value)
-    setDurationUnit(unit)
-  }, [slideshowState.duration])
+    const onHash = () => setTabState(readTab())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next)
+    window.history.replaceState(null, '', next === 'photos' ? window.location.pathname : `#${next}`)
+    window.scrollTo({ top: 0 })
+  }, [])
+  return [tab, setTab] as const
+}
+
+const GIVE_UP_MS = 15_000
+
+/** Slim, non-blocking notice while the live connection is down. The page keeps its last state. */
+function ConnectionBanner() {
+  const { status, hasData, disconnectedSince, reconnect } = useWebSocket()
+  const [now, setNow] = useState(() => Date.now())
+  const [mountedAt] = useState(() => Date.now())
+  const down = status !== 'open'
 
   useEffect(() => {
-    if (files.length > 0) {
-      handleUpload(files)
-      setFiles([])
-    }
-  }, [files])
+    if (!down) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [down])
 
-  const convertMsToValueAndUnit = (ms: number): { value: number; unit: TimeUnit } => {
-    const hours = ms / (1000 * 60 * 60)
-    const minutes = ms / (1000 * 60)
-    const seconds = ms / 1000
+  if (!down) return null
+  const since = disconnectedSince ?? mountedAt
+  const stuck = now - since > GIVE_UP_MS
 
-    if (hours >= 1 && hours === Math.floor(hours)) {
-      return { value: hours, unit: 'hours' }
-    } else if (minutes >= 1 && minutes === Math.floor(minutes)) {
-      return { value: minutes, unit: 'minutes' }
-    } else {
-      return { value: seconds, unit: 'seconds' }
-    }
-  }
-
-  const convertToMs = (value: number, unit: TimeUnit): number => {
-    switch (unit) {
-      case 'seconds':
-        return value * 1000
-      case 'minutes':
-        return value * 1000 * 60
-      case 'hours':
-        return value * 1000 * 60 * 60
-    }
-  }
-
-  const showImageNow = (imageId: string) => {
-    setCurrentImage(imageId)
-    showNotification('Image will display now on the frame!')
-  }
-
-  const updateDuration = () => {
-    if (durationValue < 1) {
-      alert('Duration must be at least 1')
-      return
-    }
-
-    const durationMs = convertToMs(durationValue, durationUnit)
-    
-    if (durationMs < 1000) {
-      alert('Duration must be at least 1 second')
-      return
-    }
-
-    wsSetDuration(durationMs)
-    showNotification('Duration updated! Changes will apply to the next photo.')
-  }
-
-  const handleUpload = async (filesToUpload: File[]) => {
-    if (!filesToUpload || filesToUpload.length === 0) return
-
-    setUploading(true)
-
-    try {
-      for (let i = 0; i < filesToUpload.length; i++) {
-        const formData = new FormData()
-        formData.append('image', filesToUpload[i])
-
-        const response = await fetch('/api/images/upload', {
-          method: 'POST',
-          body: formData,
-        })
-
-        if (!response.ok) throw new Error('Upload failed')
-      }
-
-      showNotification('Photos uploaded! Slideshow will update automatically.')
-    } catch (err) {
-      console.error('Error uploading images:', err)
-      alert('Failed to upload some images')
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  const toggleActive = async (id: string) => {
-    try {
-      const response = await fetch(`/api/images/${id}/toggle`, {
-        method: 'PATCH',
-      })
-
-      if (!response.ok) throw new Error('Toggle failed')
-      showNotification('Updated! Slideshow will refresh shortly.')
-    } catch (err) {
-      console.error('Error toggling image:', err)
-    }
-  }
-
-  const deleteImage = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this image?')) return
-
-    try {
-      const response = await fetch(`/api/images/${id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) throw new Error('Delete failed')
-      showNotification('Photo deleted! Slideshow will update automatically.')
-    } catch (err) {
-      console.error('Error deleting image:', err)
-    }
-  }
-
-  const createCollection = async () => {
-    if (!newCollectionName.trim()) {
-      alert('Collection name is required')
-      return
-    }
-
-    try {
-      const response = await fetch('/api/collections', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: newCollectionName,
-          description: newCollectionDescription,
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to create collection')
-      setCreateCollectionOpen(false)
-      setNewCollectionName('')
-      setNewCollectionDescription('')
-      showNotification('Collection created!')
-    } catch (err) {
-      console.error('Error creating collection:', err)
-      alert('Failed to create collection')
-    }
-  }
-
-  const deleteCollection = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this collection? Photos will not be deleted.')) return
-
-    try {
-      const response = await fetch(`/api/collections/${id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) throw new Error('Failed to delete collection')
-      
-      // If this was the active collection, clear it
-      if (slideshowState.activeCollectionId === id) {
-        wsSetActiveCollection(null)
-      }
-      showNotification('Collection deleted!')
-    } catch (err) {
-      console.error('Error deleting collection:', err)
-      alert('Failed to delete collection')
-    }
-  }
-
-  const toggleImageInCollection = async (imageId: string, collectionId: string, isInCollection: boolean) => {
-    try {
-      const url = `/api/collections/${collectionId}/images/${imageId}`
-      const response = await fetch(url, {
-        method: isInCollection ? 'DELETE' : 'POST',
-      })
-
-      if (!response.ok) throw new Error('Failed to update collection')
-      showNotification(isInCollection ? 'Photo removed from collection!' : 'Photo added to collection!')
-    } catch (err) {
-      console.error('Error updating collection:', err)
-      alert('Failed to update collection')
-    }
-  }
-
-  const setActiveCollectionToSlideshow = (collectionId: string | null) => {
-    wsSetActiveCollection(collectionId)
-    showNotification(collectionId ? 'Collection activated!' : 'Showing all active photos!')
-  }
-
-  if (!connected) {
-    return (
-      <Container size="xl" py="xl">
-        <Stack align="center" justify="center" style={{ minHeight: '50vh' }}>
-          <Loader size="lg" />
-          <Text c="dimmed">Connecting...</Text>
-        </Stack>
-      </Container>
-    )
-  }
-
-  // Filter images by selected collection
-  const filteredImages = filterCollectionId
-    ? images.filter(img => img.collectionIds?.includes(filterCollectionId))
-    : images
+  if (!stuck && !hasData) return null // first load: the skeleton grid says enough
 
   return (
-    <Container size="xl" py="xl">
-      {notification && (
-        <Notification
-          color="teal"
-          title="Success"
-          onClose={() => setNotification(null)}
-          style={{ position: 'fixed', top: 90, right: 20, zIndex: 1000 }}
+    <div className={connection.banner}>
+      {stuck ? (
+        <Banner
+          tone="danger"
+          role="alert"
+          title="Can’t reach the frame"
+          actions={
+            <Button size="md" tone="danger" appearance="solid" onClick={reconnect}>
+              Try again
+            </Button>
+          }
         >
-          {notification}
-        </Notification>
-      )}
-      
-      <Group justify="space-between" mb="xl">
-        <Title order={1}>Photo Gallery</Title>
-        <FileButton onChange={setFiles} accept="image/*" multiple disabled={uploading}>
-          {(props) => (
-            <Button
-              {...props}
-              leftSection={<IconUpload size={18} />}
-              loading={uploading}
-              size="md"
-            >
-              {uploading ? 'Uploading...' : 'Upload Photos'}
-            </Button>
-          )}
-        </FileButton>
-      </Group>
-
-      <Paper shadow="sm" p="md" mb="xl" withBorder>
-        <Title order={3} mb="md">Slideshow Settings</Title>
-        
-        <Stack gap="md">
-          <Box>
-            <Text size="sm" fw={500} mb="xs">Active Collection</Text>
-            <Text size="xs" c="dimmed" mb="sm">Choose which collection to display in the slideshow</Text>
-            <Group gap="md">
-              <Select
-                value={slideshowState.activeCollectionId || ''}
-                onChange={(value) => setActiveCollectionToSlideshow(value || null)}
-                data={[
-                  { value: '', label: 'All Active Photos' },
-                  ...collections.map(c => ({ value: c.id, label: c.name }))
-                ]}
-                placeholder="Select collection"
-                clearable
-                leftSection={<IconFolder size={18} />}
-                style={{ flex: 1 }}
-              />
-            </Group>
-          </Box>
-
-          <Divider />
-
-          <Box>
-            <Text size="sm" fw={500} mb="xs">Photo Duration</Text>
-            <Text size="xs" c="dimmed" mb="sm">How long each photo stays on screen</Text>
-            <Group gap="md" align="flex-end">
-              <NumberInput
-                value={durationValue}
-                onChange={(val) => setDurationValue(typeof val === 'number' ? val : 1)}
-                min={1}
-                max={999}
-                leftSection={<IconClock size={18} />}
-                style={{ flex: 1, maxWidth: 150 }}
-              />
-              <Select
-                value={durationUnit}
-                onChange={(val) => setDurationUnit(val as TimeUnit)}
-                data={[
-                  { value: 'seconds', label: 'Seconds' },
-                  { value: 'minutes', label: 'Minutes' },
-                  { value: 'hours', label: 'Hours' },
-                ]}
-                style={{ flex: 1, maxWidth: 150 }}
-              />
-              <Button
-                onClick={updateDuration}
-                variant="light"
-              >
-                Apply
-              </Button>
-            </Group>
-          </Box>
-        </Stack>
-      </Paper>
-
-      <Paper shadow="sm" p="md" mb="xl" withBorder>
-        <Group justify="space-between" mb="md">
-          <Title order={3}>Collections</Title>
-          <Button
-            leftSection={<IconFolderPlus size={18} />}
-            onClick={() => setCreateCollectionOpen(true)}
-            variant="light"
-          >
-            New Collection
-          </Button>
-        </Group>
-        
-        {collections.length === 0 ? (
-          <Text size="sm" c="dimmed">No collections yet. Create one to organize your photos!</Text>
-        ) : (
-          <Group gap="xs">
-            {collections.map((collection) => (
-              <Badge
-                key={collection.id}
-                size="lg"
-                variant={slideshowState.activeCollectionId === collection.id ? 'filled' : 'light'}
-                color={slideshowState.activeCollectionId === collection.id ? 'green' : 'blue'}
-                style={{ cursor: 'pointer' }}
-                rightSection={
-                  <ActionIcon
-                    size="xs"
-                    color="red"
-                    radius="xl"
-                    variant="transparent"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      deleteCollection(collection.id)
-                    }}
-                  >
-                    <IconTrash size={12} />
-                  </ActionIcon>
-                }
-              >
-                {collection.name}
-              </Badge>
-            ))}
-          </Group>
-        )}
-      </Paper>
-
-      <UpdatePanel />
-
-      <Group justify="space-between" mb="md">
-        <Title order={3}>Photos</Title>
-        <Select
-          value={filterCollectionId || ''}
-          onChange={(value) => setFilterCollectionId(value || null)}
-          data={[
-            { value: '', label: 'All Photos' },
-            ...collections.map(c => ({ value: c.id, label: c.name }))
-          ]}
-          placeholder="Filter by collection"
-          clearable
-          leftSection={<IconFolder size={18} />}
-          style={{ width: 250 }}
-        />
-      </Group>
-
-      <Modal
-        opened={createCollectionOpen}
-        onClose={() => {
-          setCreateCollectionOpen(false)
-          setNewCollectionName('')
-          setNewCollectionDescription('')
-        }}
-        title="Create New Collection"
-      >
-        <Stack gap="md">
-          <TextInput
-            label="Collection Name"
-            placeholder="e.g., Vacation 2024"
-            value={newCollectionName}
-            onChange={(e) => setNewCollectionName(e.currentTarget.value)}
-            required
-          />
-          <Textarea
-            label="Description (optional)"
-            placeholder="Add a description..."
-            value={newCollectionDescription}
-            onChange={(e) => setNewCollectionDescription(e.currentTarget.value)}
-            minRows={3}
-          />
-          <Group justify="flex-end" gap="sm">
-            <Button
-              variant="subtle"
-              onClick={() => {
-                setCreateCollectionOpen(false)
-                setNewCollectionName('')
-                setNewCollectionDescription('')
-              }}
-            >
-              Cancel
-            </Button>
-            <Button onClick={createCollection}>
-              Create
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-
-      {filteredImages.length === 0 ? (
-        <Stack align="center" justify="center" style={{ minHeight: '50vh' }} gap="md">
-          <IconPhoto size={64} stroke={1.5} opacity={0.3} />
-          <Title order={3} c="dimmed">
-            {filterCollectionId ? 'No photos in this collection' : 'No photos yet'}
-          </Title>
-          <Text c="dimmed" size="sm">
-            {filterCollectionId ? 'Add photos to this collection' : 'Click "Upload Photos" to get started'}
-          </Text>
-        </Stack>
+          Check it’s switched on and your phone is on the same WiFi.
+        </Banner>
       ) : (
-        <SimpleGrid
-          cols={{ base: 1, sm: 2, md: 3, lg: 4 }}
-          spacing="lg"
-        >
-          {filteredImages.map((image) => {
-            const isNowPlaying = slideshowState.currentImageId === image.id
-            return (
-            <Card 
-              key={image.id} 
-              shadow={isNowPlaying ? 'lg' : 'sm'} 
-              padding="lg" 
-              radius="md" 
-              withBorder
-              style={isNowPlaying ? { 
-                borderColor: 'var(--mantine-color-green-6)', 
-                borderWidth: 2,
-                boxShadow: '0 0 12px var(--mantine-color-green-3)'
-              } : undefined}
-            >
-              <Card.Section pos="relative">
-                <MantineImage
-                  src={image.path}
-                  alt={image.originalName}
-                  h={200}
-                  fit="cover"
-                />
-                {isNowPlaying && (
-                  <Badge
-                    color="green"
-                    size="lg"
-                    pos="absolute"
-                    top={10}
-                    left={10}
-                    variant="filled"
-                    leftSection={<IconPlayerPlay size={12} />}
-                  >
-                    Now Playing
-                  </Badge>
-                )}
-                {!image.active && (
-                  <Badge
-                    color="gray"
-                    size="lg"
-                    pos="absolute"
-                    top={10}
-                    right={10}
-                    variant="filled"
-                  >
-                    Hidden
-                  </Badge>
-                )}
-              </Card.Section>
-
-              <Stack gap="xs" mt="md">
-                <Text
-                  size="sm"
-                  fw={500}
-                  lineClamp={1}
-                  title={image.originalName}
-                >
-                  {image.originalName}
-                </Text>
-
-                {collections.length > 0 && (
-                  <Box>
-                    <Text size="xs" c="dimmed" mb={4}>Collections:</Text>
-                    <Group gap={4}>
-                      {collections.map((collection) => {
-                        const isInCollection = image.collectionIds?.includes(collection.id)
-                        return (
-                          <Chip
-                            key={collection.id}
-                            checked={isInCollection}
-                            onChange={() => toggleImageInCollection(image.id, collection.id, isInCollection ?? false)}
-                            size="xs"
-                          >
-                            {collection.name}
-                          </Chip>
-                        )
-                      })}
-                    </Group>
-                  </Box>
-                )}
-
-                <Group gap="xs" grow>
-                  <Button
-                    variant="light"
-                    color={image.active ? 'orange' : 'green'}
-                    leftSection={image.active ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-                    onClick={() => toggleActive(image.id)}
-                    size="xs"
-                  >
-                    {image.active ? 'Hide' : 'Show'}
-                  </Button>
-                  <Button
-                    variant="light"
-                    color="red"
-                    leftSection={<IconTrash size={16} />}
-                    onClick={() => deleteImage(image.id)}
-                    size="xs"
-                  >
-                    Delete
-                  </Button>
-                </Group>
-                {image.active && (
-                  <Button
-                    variant={isNowPlaying ? 'light' : 'filled'}
-                    color="blue"
-                    leftSection={<IconPlayerPlay size={16} />}
-                    onClick={() => showImageNow(image.id)}
-                    size="xs"
-                    fullWidth
-                    disabled={isNowPlaying}
-                  >
-                    {isNowPlaying ? 'Playing' : 'Show Now'}
-                  </Button>
-                )}
-              </Stack>
-            </Card>
-            )
-          })}
-        </SimpleGrid>
+        <Banner tone="warning" role="status" icon={<Spinner size="sm" tone="warning" label="" />}>
+          Reconnecting to the frame… Changes may not reach the TV until it’s back.
+        </Banner>
       )}
-    </Container>
+    </div>
+  )
+}
+
+const NEW_BADGE_MS = 20_000
+
+function Admin() {
+  const { hasData, images, collections, slideshowState, setCurrentImage } = useWebSocket()
+  const [tab, setTab] = useTab()
+  const wide = useMediaQuery(WIDE_QUERY)
+  const [filter, setFilter] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [newIds, setNewIds] = useState<ReadonlySet<string>>(new Set())
+  // Optimistic edits, shown until the server's next broadcast agrees (or the request fails).
+  const [activeOverrides, setActiveOverrides] = useState<Record<string, boolean>>({})
+  const [collectionOverrides, setCollectionOverrides] = useState<Record<string, string[]>>({})
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set())
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set())
+
+  // Drop overrides the server has caught up with.
+  useEffect(() => {
+    setActiveOverrides((prev) => {
+      const next = { ...prev }
+      for (const img of images) if (next[img.id] === img.active) delete next[img.id]
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next
+    })
+    setCollectionOverrides((prev) => {
+      const next = { ...prev }
+      for (const img of images) {
+        const want = next[img.id]
+        if (want && want.length === img.collectionIds.length && want.every((id) => img.collectionIds.includes(id))) {
+          delete next[img.id]
+        }
+      }
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next
+    })
+  }, [images])
+
+  // Unknown filter (collection deleted elsewhere) falls back to all photos.
+  useEffect(() => {
+    if (filter && !collections.some((c) => c.id === filter)) setFilter('')
+  }, [collections, filter])
+
+  const library = useMemo(
+    () =>
+      images
+        .filter((img) => !deletedIds.has(img.id))
+        .map((img) => ({
+          ...img,
+          active: activeOverrides[img.id] ?? img.active,
+          collectionIds: collectionOverrides[img.id] ?? img.collectionIds ?? [],
+        }))
+        // Newest first, so fresh uploads land at the top.
+        .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)),
+    [images, deletedIds, activeOverrides, collectionOverrides],
+  )
+  const shown = filter ? library.filter((img) => img.collectionIds.includes(filter)) : library
+  const openImage = library.find((img) => img.id === openId) ?? null
+
+  const onUploadsFinished = useCallback(({ done, failed }: UploadSummary) => {
+    const ids = done.map((item) => item.imageId).filter((id): id is string => Boolean(id))
+    if (ids.length > 0) {
+      setNewIds(new Set(ids))
+      setTimeout(() => setNewIds(new Set()), NEW_BADGE_MS)
+      document.getElementById('photos')?.scrollIntoView({ block: 'start' })
+    }
+    if (failed.length === 0 && done.length > 0) {
+      notify('upload', {
+        tone: 'success',
+        durationMs: 4000,
+        title: done.length === 1 ? 'Photo added' : `${done.length} photos added`,
+        description: 'They’re in the slideshow now.',
+      })
+    }
+  }, [])
+  const uploader = useUploader(onUploadsFinished)
+
+  const startUpload = (files: File[]) => {
+    setFilter('')
+    uploader.start(files)
+    document.getElementById('photos')?.scrollIntoView({ block: 'start' })
+  }
+
+  const openPhoto = (image: Image) => {
+    setOpenId(image.id)
+    setSheetOpen(true)
+  }
+
+  const showNow = (image: Image) => {
+    if (!setCurrentImage(image.id)) {
+      notify('photo', NOT_CONNECTED)
+      return
+    }
+    setSheetOpen(false)
+    notify('photo', { tone: 'success', title: 'Showing on the TV now' })
+  }
+
+  const setActive = async (image: Image, active: boolean) => {
+    setActiveOverrides((prev) => ({ ...prev, [image.id]: active }))
+    try {
+      // The API flips the flag, so only call it when the server's value differs.
+      const server = images.find((img) => img.id === image.id)
+      if (server && server.active !== active) {
+        await api(`/api/images/${image.id}/toggle`, { method: 'PATCH' }, "Couldn't update the photo")
+      }
+      // No success toast: the open sheet's status line, button label and tile already show it,
+      // and a toast would land on the sheet's own controls.
+    } catch (err) {
+      setActiveOverrides((prev) => {
+        const { [image.id]: _drop, ...rest } = prev
+        return rest
+      })
+      notify('photo', {
+        tone: 'danger',
+        title: active ? 'Couldn’t show the photo again' : 'Couldn’t hide the photo',
+        description: errorMessage(err, 'Try again.'),
+      })
+    }
+  }
+
+  const setCollectionsFor = async (image: Image, ids: string[]) => {
+    const before = image.collectionIds ?? []
+    const added = ids.filter((id) => !before.includes(id))
+    const removed = before.filter((id) => !ids.includes(id))
+    setCollectionOverrides((prev) => ({ ...prev, [image.id]: ids }))
+    try {
+      for (const id of added) {
+        await api(`/api/collections/${id}/images/${image.id}`, { method: 'POST' }, "Couldn't add to the collection")
+      }
+      for (const id of removed) {
+        await api(`/api/collections/${id}/images/${image.id}`, { method: 'DELETE' }, "Couldn't remove from the collection")
+      }
+    } catch (err) {
+      setCollectionOverrides((prev) => {
+        const { [image.id]: _drop, ...rest } = prev
+        return rest
+      })
+      notify('photo', { tone: 'danger', title: 'Collections didn’t update', description: errorMessage(err, 'Try again.') })
+    }
+  }
+
+  const deletePhoto = async (image: Image) => {
+    setSheetOpen(false)
+    setPendingIds((prev) => new Set(prev).add(image.id))
+    try {
+      await api(`/api/images/${image.id}`, { method: 'DELETE' }, "Couldn't delete the photo")
+      setDeletedIds((prev) => new Set(prev).add(image.id))
+      notify('photo', { tone: 'success', title: 'Photo deleted' })
+    } catch (err) {
+      notify('photo', { tone: 'danger', title: 'Photo wasn’t deleted', description: errorMessage(err, 'Try again.') })
+    } finally {
+      setPendingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(image.id)
+        return next
+      })
+    }
+  }
+
+  // Phones show one section at a time as tab panels; desktop shows them all as plain sections.
+  const panel = (name: Tab) => {
+    const className = cx(page.panel, name !== 'photos' && page.settingsPanel)
+    return wide
+      ? { id: name, className, 'aria-labelledby': `${name}-heading` }
+      : {
+          id: name,
+          className,
+          role: 'tabpanel',
+          'aria-labelledby': `tab-${name}`,
+          'data-current': tab === name || undefined,
+          hidden: tab !== name,
+        }
+  }
+
+  return (
+    <>
+      <ConnectionBanner />
+      <div className={page.layout}>
+        <section {...panel('photos')}>
+          <PhotosSection
+            hasData={hasData}
+            images={shown}
+            totalCount={library.length}
+            collections={collections}
+            filter={filter}
+            onFilterChange={setFilter}
+            currentImageId={slideshowState.currentImageId}
+            newIds={newIds}
+            pendingIds={pendingIds}
+            onOpen={openPhoto}
+            uploads={{ ...uploader, start: startUpload }}
+          />
+        </section>
+        <div className={page.aside}>
+          <section {...panel('slideshow')}>
+            <SlideshowSection />
+          </section>
+          <section {...panel('frame')}>
+            <FrameSection />
+          </section>
+        </div>
+      </div>
+
+      <PhotoSheet
+        image={openImage}
+        open={sheetOpen && openImage !== null}
+        onOpenChange={setSheetOpen}
+        collections={collections}
+        isCurrent={openImage?.id === slideshowState.currentImageId}
+        onShowNow={showNow}
+        onSetActive={(img, active) => void setActive(img, active)}
+        onSetCollections={(img, ids) => void setCollectionsFor(img, ids)}
+        onDelete={(img) => void deletePhoto(img)}
+      />
+
+      <BottomTabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'photos', label: 'Photos', icon: photosGlyph },
+          { value: 'slideshow', label: 'Slideshow', icon: slidersGlyph },
+          { value: 'frame', label: 'Frame', icon: tvGlyph },
+        ]}
+      />
+    </>
   )
 }
 

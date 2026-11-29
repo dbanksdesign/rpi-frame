@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { exec } from 'child_process';
 import { optimizeImage } from '../utils/optimizeImage';
+import { getThumbnail, removeThumbnail } from '../utils/thumbnails';
 import { promisify } from 'util';
 import { 
   ImageMetadata, 
@@ -290,6 +291,22 @@ router.post('/images/upload', upload.single('image'), async (req: Request, res: 
   }
 });
 
+// Small cached WebP preview for the admin grid (the originals are up to 1920px).
+router.get('/images/:id/thumb', async (req: Request, res: Response) => {
+  const image = getImages().find((img) => img.id === req.params.id);
+  if (!image) return res.status(404).json({ error: 'Image not found' });
+  try {
+    const file = await getThumbnail(getDataRoot(), image.filename);
+    // Ids are unique per upload, so a thumbnail never changes under the same URL.
+    res.set('Cache-Control', 'public, max-age=604800, immutable');
+    res.type('image/webp');
+    res.sendFile(file);
+  } catch (error) {
+    console.error('Thumbnail failed, serving the original:', error);
+    res.redirect(302, image.path);
+  }
+});
+
 // Toggle image active status
 router.patch('/images/:id/toggle', (req: Request, res: Response) => {
   try {
@@ -323,6 +340,8 @@ router.delete('/images/:id', (req: Request, res: Response) => {
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
+
+    removeThumbnail(getDataRoot(), image.filename);
 
     // Remove from metadata
     removeImage(id);
