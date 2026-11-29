@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
-import { Alert, Box, Stack, Text, Title } from '@mantine/core'
+import { Alert } from '@var-ui/react'
+import { cx } from 'typestyles'
 import { QRCodeSVG } from 'qrcode.react'
 import type { SetupState } from '../setup/types'
 import type { Screen } from '../setup/screenFor'
 import { wifiQrPayload } from '../setup/wifiQr'
 import { adminUrl } from '../setup/adminUrl'
+import { setup as s } from './tv.styles'
 
 const READY_CARD_MS = 60_000
 
@@ -16,17 +18,17 @@ interface SetupProps {
 
 function Qr({ value }: { value: string }) {
   return (
-    <Box p="md" style={{ background: '#fff', borderRadius: 12, lineHeight: 0 }}>
+    <div className={s.qr}>
       <QRCodeSVG value={value} size={260} level="M" />
-    </Box>
+    </div>
   )
 }
 
 function ErrorBanner({ message }: { message?: string }) {
   if (!message) return null
   return (
-    <Alert color="red" variant="filled" title="Something went wrong">
-      <Text size="xl">{message}</Text>
+    <Alert tone="danger" appearance="solid" title="Something went wrong" icon={null}>
+      <p className={s.errorText}>{message}</p>
     </Alert>
   )
 }
@@ -35,22 +37,22 @@ function WifiInstructions({ state }: { state: SetupState }) {
   const { hotspot } = state
   return (
     <>
-      <Title order={1} fz={56}>Welcome to your photo frame</Title>
+      <h1 className={s.title}>Welcome to your photo frame</h1>
       <ErrorBanner message={state.lastError} />
-      <div style={{ display: 'flex', gap: 48, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Stack gap="lg" style={{ flex: 1, minWidth: 360 }}>
-          <Text fz={32}>1. On your phone, join the WiFi network</Text>
+      <div className={s.row}>
+        <div className={s.column}>
+          <p className={cx(s.text, s.size32)}>1. On your phone, join the WiFi network</p>
           {hotspot ? (
-            <Stack gap="xs" pl="lg">
-              <Text fz={44} fw={700}>{hotspot.ssid}</Text>
-              <Text fz={44} fw={700} ff="monospace">{hotspot.password}</Text>
-            </Stack>
+            <div className={s.credentials}>
+              <p className={cx(s.text, s.size44, s.bold)}>{hotspot.ssid}</p>
+              <p className={cx(s.text, s.size44, s.bold, s.mono)}>{hotspot.password}</p>
+            </div>
           ) : (
-            <Text fz={44} fw={700} pl="lg">Getting ready…</Text>
+            <p className={cx(s.text, s.size44, s.bold, s.indent)}>Getting ready…</p>
           )}
-          <Text fz={32}>2. A setup page opens automatically (or open http://10.42.0.1)</Text>
-          <Text fz={32}>3. Pick your home WiFi and enter its password</Text>
-        </Stack>
+          <p className={cx(s.text, s.size32)}>2. A setup page opens automatically (or open http://10.42.0.1)</p>
+          <p className={cx(s.text, s.size32)}>3. Pick your home WiFi and enter its password</p>
+        </div>
         {hotspot && <Qr value={wifiQrPayload(hotspot.ssid, hotspot.password)} />}
       </div>
     </>
@@ -61,20 +63,20 @@ function TailscaleLogin({ state }: { state: SetupState }) {
   const url = state.tailscaleLoginUrl
   return (
     <>
-      <Title order={1} fz={56}>Connect your frame to Tailscale</Title>
+      <h1 className={s.title}>Connect your frame to Tailscale</h1>
       <ErrorBanner message={state.lastError} />
       {url ? (
-        <Stack gap="lg" align="center">
-          <Text fz={32}>Scan this code with your phone and sign in to Tailscale</Text>
+        <div className={s.centered}>
+          <p className={cx(s.text, s.size32)}>Scan this code with your phone and sign in to Tailscale</p>
           <Qr value={url} />
-          <Text fz={24} ff="monospace" style={{ wordBreak: 'break-all' }}>{url}</Text>
-        </Stack>
+          <p className={cx(s.text, s.size24, s.mono, s.breakAll)}>{url}</p>
+        </div>
       ) : (
-        <Text fz={40}>Getting a sign-in link…</Text>
+        <p className={cx(s.text, s.size40)}>Getting a sign-in link…</p>
       )}
-      <Text fz={28} c="dimmed">
+      <p className={cx(s.text, s.size28, s.dimmed)}>
         Afterwards, share this frame with the person who set it up: Tailscale admin console → Machines → this frame → Share.
-      </Text>
+      </p>
     </>
   )
 }
@@ -98,14 +100,14 @@ function ReadyCard({ state, onDismiss }: { state: SetupState; onDismiss: () => v
   const qrUrl = lanUrl ?? mdnsUrl
   return (
     <>
-      <Title order={1} fz={56}>You're all set</Title>
-      <div style={{ display: 'flex', gap: 48, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Stack gap="lg" style={{ flex: 1, minWidth: 360 }}>
-          {mdnsUrl && <Text fz={44} fw={700} ff="monospace">{mdnsUrl}</Text>}
-          {lanUrl && <Text fz={36} ff="monospace">{lanUrl}</Text>}
-          {tailnetUrl && <Text fz={36} ff="monospace">{tailnetUrl}</Text>}
-          <Text fz={32}>Add photos from your phone: open this address while on the same WiFi.</Text>
-        </Stack>
+      <h1 className={s.title}>You're all set</h1>
+      <div className={s.row}>
+        <div className={s.column}>
+          {mdnsUrl && <p className={cx(s.text, s.size44, s.bold, s.mono)}>{mdnsUrl}</p>}
+          {lanUrl && <p className={cx(s.text, s.size36, s.mono)}>{lanUrl}</p>}
+          {tailnetUrl && <p className={cx(s.text, s.size36, s.mono)}>{tailnetUrl}</p>}
+          <p className={cx(s.text, s.size32)}>Add photos from your phone: open this address while on the same WiFi.</p>
+        </div>
         {qrUrl && <Qr value={qrUrl} />}
       </div>
     </>
@@ -114,21 +116,10 @@ function ReadyCard({ state, onDismiss }: { state: SetupState; onDismiss: () => v
 
 export default function Setup({ state, screen, onDismiss }: SetupProps) {
   return (
-    <Box
-      onClick={screen === 'ready-card' ? onDismiss : undefined}
-      style={{
-        minHeight: '100vh',
-        background: '#101113',
-        color: '#f1f3f5',
-        padding: '64px 80px',
-        boxSizing: 'border-box',
-      }}
-    >
-      <Stack gap={40}>
-        {screen === 'wifi-instructions' && <WifiInstructions state={state} />}
-        {screen === 'tailscale-login' && <TailscaleLogin state={state} />}
-        {screen === 'ready-card' && <ReadyCard state={state} onDismiss={onDismiss} />}
-      </Stack>
-    </Box>
+    <div className={s.root} onClick={screen === 'ready-card' ? onDismiss : undefined}>
+      {screen === 'wifi-instructions' && <WifiInstructions state={state} />}
+      {screen === 'tailscale-login' && <TailscaleLogin state={state} />}
+      {screen === 'ready-card' && <ReadyCard state={state} onDismiss={onDismiss} />}
+    </div>
   )
 }
