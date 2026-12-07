@@ -1131,13 +1131,20 @@ step_ssh() {
     warn "no key is installed for a login-capable user, so password SSH stays ENABLED (not locking you out)"
     return 0
   fi
-  copy_file "$HERE/templates/sshd-photo-frame.conf" /etc/ssh/sshd_config.d/photo-frame.conf 0644 root:root show
+  # sshd keeps the FIRST value it reads and reads sshd_config.d/*.conf in name
+  # order, so the drop-in must sort first: Imager's cloud-init leaves
+  # 50-cloud-init.conf with "PasswordAuthentication yes" on trixie.
+  local dropin=/etc/ssh/sshd_config.d/00-photo-frame.conf old=/etc/ssh/sshd_config.d/photo-frame.conf
+  copy_file "$HERE/templates/sshd-photo-frame.conf" "$dropin" 0644 root:root show
   if [[ $DRY -eq 1 ]]; then
+    say "(if an older installer left $old: remove it)"
+    run rm -f "$old"
     say "\$ sshd -t (on failure: remove the file and abort)"
   else
+    if [[ -e "$old" ]]; then run rm -f "$old"; fi
     if ! as_root sshd -t; then
-      as_root rm -f /etc/ssh/sshd_config.d/photo-frame.conf
-      die "sshd rejected the configuration; removed /etc/ssh/sshd_config.d/photo-frame.conf"
+      as_root rm -f "$dropin"
+      die "sshd rejected the configuration; removed $dropin"
     fi
     # (grep without -q: with pipefail, -q's early exit could SIGPIPE sshd)
     if ! as_root sshd -T 2> /dev/null | grep -x 'passwordauthentication no' > /dev/null; then
