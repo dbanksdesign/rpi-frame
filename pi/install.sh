@@ -902,43 +902,80 @@ needs_bind() {
 # (the setup page, prepare-handoff.sh) would be undone by the next reboot, and
 # the owner's WiFi password would stay on the card. Each netplan profile is
 # therefore copied as a plain keyfile into the persisted system-connections
-# directory (same UUID, so an active connection is not dropped) and the YAML
-# is deleted. Runs after the system-connections bind mount is in place.
+# directory (same UUID, so an active connection is not dropped). A YAML file
+# is deleted only when it is NetworkManager's own 90-NM-<uuid>.yaml and that
+# UUID's keyfile is now in place; anything else is kept and reported (and
+# prepare-handoff.sh refuses while it is there). Safe to re-run: an identical
+# keyfile from an interrupted run counts as copied. Runs after the
+# system-connections bind mount is in place. The directories are variables
+# only so the tests can point them at a sandbox.
+NETPLAN_DIR=/etc/netplan
+NM_KEYFILE_DIR=/etc/NetworkManager/system-connections
+NM_RUN_DIR=/run/NetworkManager/system-connections
+
+keyfile_uuid() { as_root sed -n 's/^uuid=//p' "$1" 2> /dev/null | head -n 1; }
+
 migrate_netplan() {
-  local nm=/etc/NetworkManager/system-connections rundir=/run/NetworkManager/system-connections
-  local f base dest left
+  local f base dest uuid y kept=0 removed=0 left
+  local migrated=" "
   if [[ $DRY -eq 1 ]]; then
-    say "(if /etc/netplan holds YAML profiles, as Imager's cloud-init leaves on trixie)"
-    say "copy each $rundir/netplan-*.nmconnection to $nm/<name without netplan->.nmconnection (root:root 0600, same UUID)"
-    run rm -f "/etc/netplan/<each>.yaml"
+    say "(if $NETPLAN_DIR holds YAML profiles, as Imager's cloud-init leaves on trixie)"
+    say "copy each $NM_RUN_DIR/netplan-*.nmconnection to $NM_KEYFILE_DIR/<name without netplan->.nmconnection (root:root 0600, same UUID)"
+    say "delete only $NETPLAN_DIR/90-NM-<uuid>.yaml whose <uuid> keyfile was copied; keep and report any other YAML"
+    run rm -f "$NETPLAN_DIR/90-NM-<uuid>.yaml"
     run netplan generate
     run nmcli connection reload
-    say "check: no connection is loaded from $rundir/netplan-* any more"
+    say "check: no connection is loaded from $NM_RUN_DIR/netplan-* any more"
     return 0
   fi
-  if [[ -z "$(as_root find /etc/netplan -maxdepth 1 -name '*.yaml' 2> /dev/null)" ]]; then
-    say "no netplan profiles in /etc/netplan"
+  if [[ -z "$(as_root find "$NETPLAN_DIR" -maxdepth 1 -name '*.yaml' 2> /dev/null)" ]]; then
+    say "no netplan profiles in $NETPLAN_DIR"
     return 0
   fi
   while IFS= read -r -d '' f; do
     base="$(basename -- "$f")"
-    dest="$nm/${base#netplan-}"
-    if as_root test -e "$dest"; then die "$dest already exists; not replacing it with the netplan profile $base"; fi
-    say "netplan profile $base -> $dest"
-    as_root install -m 0600 -o root -g root "$f" "$dest"
-  done < <(as_root find "$rundir" -maxdepth 1 -name 'netplan-*.nmconnection' -print0 2> /dev/null)
-  run find /etc/netplan -maxdepth 1 -name '*.yaml' -delete
-  if PATH="$SECURE_PATH:$PATH" command -v netplan > /dev/null 2>&1; then
-    run netplan generate
-  else
-    run find "$rundir" -maxdepth 1 -name 'netplan-*.nmconnection' -delete
+    dest="$NM_KEYFILE_DIR/${base#netplan-}"
+    uuid="$(keyfile_uuid "$f")"
+    if as_root test -e "$dest"; then
+      if as_root cmp -s "$f" "$dest"; then
+        say "netplan profile $base already copied to $dest"
+      else
+        warn "$dest already exists and differs from the netplan profile $base; keeping both (compare them by hand)"
+        continue
+      fi
+    else
+      say "netplan profile $base -> $dest"
+      as_root install -m 0600 -o root -g root "$f" "$dest"
+    fi
+    if [[ -n "$uuid" ]]; then migrated="$migrated$uuid "; fi
+  done < <(as_root find "$NM_RUN_DIR" -maxdepth 1 -name 'netplan-*.nmconnection' -print0 2> /dev/null)
+  while IFS= read -r -d '' y; do
+    base="$(basename -- "$y")"
+    uuid="${base#90-NM-}"; uuid="${uuid%.yaml}"
+    if [[ "$base" == 90-NM-*.yaml && "$migrated" == *" $uuid "* ]]; then
+      run rm -f "$y"
+      removed=$((removed + 1))
+    else
+      warn "kept $y: no copied NetworkManager profile matches it. Any network in it stays on the read-only root; recreate it in NetworkManager and delete the file by hand."
+      kept=$((kept + 1))
+    fi
+  done < <(as_root find "$NETPLAN_DIR" -maxdepth 1 -name '*.yaml' -print0 2> /dev/null)
+  if [[ $removed -gt 0 ]]; then
+    if PATH="$SECURE_PATH:$PATH" command -v netplan > /dev/null 2>&1; then
+      run netplan generate
+    else
+      while IFS= read -r -d '' f; do
+        uuid="$(keyfile_uuid "$f")"
+        if [[ -n "$uuid" && "$migrated" == *" $uuid "* ]]; then run rm -f "$f"; fi
+      done < <(as_root find "$NM_RUN_DIR" -maxdepth 1 -name 'netplan-*.nmconnection' -print0 2> /dev/null)
+    fi
+    run nmcli connection reload
   fi
-  run nmcli connection reload
-  left="$(nmcli -t -f NAME,FILENAME connection show 2> /dev/null | grep -F "$rundir/netplan-" || true)"
-  if [[ -n "$left" ]]; then
-    warn "NetworkManager still loads a netplan profile: $left (check /etc/netplan and $rundir)"
+  left="$(nmcli -t -f NAME,FILENAME connection show 2> /dev/null | grep -F "$NM_RUN_DIR/netplan-" || true)"
+  if [[ -n "$left" || $kept -gt 0 ]]; then
+    warn "netplan profiles are left (${left:-see above}); prepare-handoff.sh refuses until $NETPLAN_DIR is empty"
   else
-    say "ok: no netplan profiles left; WiFi profiles live in $nm (on $DATA)"
+    say "ok: no netplan profiles left; WiFi profiles live in $NM_KEYFILE_DIR (on $DATA)"
   fi
 }
 
