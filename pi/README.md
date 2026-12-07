@@ -3,6 +3,8 @@
 `pi/install.sh` turns stock **Raspberry Pi OS (64-bit, with desktop, trixie)** on a Raspberry
 Pi 5 into a plug-and-play frame. Bookworm still works (re-running the installer on an older
 frame), but new frames are built on trixie. It is idempotent: re-run it to repair or upgrade a frame.
+You don't need a git checkout on the Pi: `pi/bootstrap.sh`, attached to every release, downloads
+that release's installer, checks it and runs it (see "Building a frame").
 
 ## What it does (in this order)
 
@@ -91,11 +93,19 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
    delete in `cmdline.txt`.
 3. Boot, open a terminal (or SSH on the LAN), then:
    ```
+   curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/latest/download/bootstrap.sh
+   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
+   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe
+   ```
+   Run it from the LAN, not over Tailscale: the first run restarts `tailscaled`.
+   `bootstrap.sh` takes the same options as `install.sh` (see "Flags") plus `--tag`; see
+   "Installing without a checkout" below for what it does. To install from a branch or a local
+   change instead, use a checkout:
+   ```
    git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame
    ./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
    ./pi/install.sh --owner-key ~/owner.pub --name photoframe
    ```
-   Run it from the LAN, not over Tailscale: the first run restarts `tailscaled`.
 4. `sudo reboot`, then test it on your own WiFi, Tailscale and photos. When it works, see
    "Handing the frame over" below.
 
@@ -103,6 +113,38 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
    `/data`, then deletes the originals from the root filesystem. It deletes each original only
    once an identical copy is on `/data`. If it keeps one (no identical copy), it prints a
    WARNING naming the file: delete that file by hand.
+
+### Installing without a checkout
+
+Each release has three pairs of assets: the app (`frame-vX.Y.Z.tar.gz`), the installer
+(`frame-installer-vX.Y.Z.tar.gz`: `pi/` without its tests, plus `start.sh`) and `bootstrap.sh`,
+each with a `.sha256`. `bootstrap.sh` defaults to the release it came from (`--tag vX.Y.Z`
+picks another). It:
+
+1. downloads `frame-installer-<tag>.tar.gz` and its `.sha256` from that GitHub release over HTTPS
+   (redirects must stay HTTPS) and refuses to go on unless the checksum matches and the archive
+   holds only plain files and directories under `pi/`, `start.sh` and `VERSION`;
+2. unpacks it, root-owned, to `/usr/local/lib/photo-frame/installer/<tag>`, points
+   `installer/current` at it and removes older tags there;
+3. runs `installer/current/pi/install.sh --tag <tag>` with your other arguments, so the app
+   release always matches the installer.
+
+With `--dry-run` it installs nothing and needs no root: it unpacks to a temp dir, runs
+`install.sh --dry-run` from there and deletes it. The installer stays on the frame:
+`prepare-handoff.sh` and later re-runs use `/usr/local/lib/photo-frame/installer/current/pi/`
+(in a checkout, `./pi/` as before). The install summary prints the exact handoff command.
+
+Nothing is piped to a shell: you download `bootstrap.sh`, can read it, then run it. To pin
+the bootstrap itself to a release, fetch it from that release and check it first:
+
+```
+curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/vX.Y.Z/bootstrap.sh
+curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/vX.Y.Z/bootstrap.sh.sha256
+sha256sum -c bootstrap.sh.sha256
+```
+
+The same caveat as for the app applies ("Publishing a release"): every `.sha256` comes from the
+same release as the file it checks, so it catches a broken download, not a compromised release.
 
 ### One-time manual step: keep the card from filling itself
 
@@ -143,9 +185,11 @@ When the frame is ready to give away, run this on it at a keyboard, or over SSH 
 (WiFi or Ethernet). **Not over Tailscale**: the script logs Tailscale out part-way through.
 
 ```
-sudo ./pi/prepare-handoff.sh --dry-run --clear-photos     # review the plan, changes nothing
-sudo ./pi/prepare-handoff.sh --clear-photos               # or --keep-photos
+sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos   # review the plan, changes nothing
+sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --clear-photos             # or --keep-photos
 ```
+
+(From a git checkout: `sudo ./pi/prepare-handoff.sh ...`. The install summary prints the path.)
 
 Exactly one of `--clear-photos` (delete everything in `/data/uploads` and reset the slideshow)
 or `--keep-photos` (the photos are the gift) is required. It lists what it will remove and asks
@@ -186,9 +230,11 @@ name>` with the owner key, and the admin page).
 git tag vX.Y.Z && git push --tags
 ```
 
-The release workflow runs the tests (vitest, the updater, release, installer dry-run and
-handoff suites), builds `frame-vX.Y.Z.tar.gz` + `.sha256` and attaches them to the GitHub
-release. The admin page's Update button (and a fresh install) then picks it up.
+The release workflow runs the tests (vitest, the updater, release, installer dry-run, handoff
+and bootstrap suites), builds `frame-vX.Y.Z.tar.gz`, `frame-installer-vX.Y.Z.tar.gz` and
+`bootstrap.sh` (each + `.sha256`) and attaches them to the GitHub release. The admin page's
+Update button (and a fresh install) then picks it up, and
+`releases/latest/download/bootstrap.sh` now installs it.
 
 The `.sha256` checksum protects against a corrupted or truncated download, **not** against a
 compromised release: it comes from the same GitHub release as the tarball, so anyone who can
@@ -199,19 +245,25 @@ frame's root-run updater installs. Keep that set of people small: add a reposito
 
 ## Maintaining a frame
 
+On a frame set up with `bootstrap.sh` the installer is in `/usr/local/lib/photo-frame/installer/current/pi/`; in a git
+checkout it is `./pi/`. Below, `pi/install.sh` means whichever one the frame has.
+
 ```
-./pi/install.sh --owner-key ~/owner.pub --writable     # turns the overlay off
+/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable   # turns the overlay off
 sudo reboot
 # ... make changes (apt upgrade, edit config, re-run install.sh to repair) ...
-./pi/install.sh --owner-key ~/owner.pub                # turns the overlay back on (last step)
+/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub              # turns the overlay back on (last step)
 sudo reboot
 ```
 
 If the overlay is still on, a normal run refuses, because its changes would be lost at the next
 reboot. With `--writable` it only turns the overlay off; reboot and re-run. A release that needs
-a new system package also needs `install.sh` to be re-run.
+a new system package also needs `install.sh` to be re-run. To move a bootstrapped frame to a
+newer installer, turn the overlay off as above, then run the new release's `bootstrap.sh` with
+the usual arguments (it replaces `installer/current`; with the overlay on, that would be lost at
+the next reboot).
 
-**Disable the overlay only with `./pi/install.sh --owner-key ~/owner.pub --writable`, never from the `raspi-config`
+**Disable the overlay only with `pi/install.sh --owner-key ~/owner.pub --writable`, never from the `raspi-config`
 menu.** The installer writes the token as `overlayroot=tmpfs:recurse=0`, and raspi-config's
 disable no longer matches that form, so the menu would leave the frame read-only.
 
@@ -222,7 +274,7 @@ pre-overlay line, so restoring it boots the frame **writable, with the overlay o
 leaves a clean backup alone; a backup that still has a token (written by an earlier installer
 version, after raspi-config) is replaced by the same line without it, and the old file is kept
 once as `cmdline.txt.photo-frame.orig.old`. The normal way to turn the overlay off is still
-`sudo ./pi/install.sh --owner-key ~/owner.pub --writable`. Only if a Pi fails to boot after an install, or you cannot log
+`pi/install.sh --owner-key ~/owner.pub --writable`. Only if a Pi fails to boot after an install, or you cannot log
 in to run that, put the card in another machine and copy `cmdline.txt.photo-frame.orig` over
 `cmdline.txt`; then boot, and re-run the installer to turn the overlay back on.
 
@@ -232,6 +284,12 @@ in to run that, put the card in another machine and copy `cmdline.txt.photo-fram
 the dry-run plan and order, argument validation, the sudoers text (with `visudo -cf` when
 installed), the root-grow and partition planners, the unit files (with `systemd-analyze verify` when installed)
 and the polkit rule.
+
+`npm run test:bootstrap` (`pi/test/bootstrap.test.sh`) runs `bootstrap.sh` against `file://`
+release fixtures: tag validation, checksum mismatch and unexpected archive entries refused,
+arguments passed through, the `current` switch, `--dry-run` installing nothing, and an end-to-end
+dry run of a bundle built by `scripts/make-release.sh`. `npm run test:release` checks the bundle's
+contents and checksums.
 
 ## Not verified on real hardware
 

@@ -29,6 +29,15 @@ new_project() {
   echo '{"lockfileVersion":3}' > "$PROJ/package-lock.json"
   echo secret > "$PROJ/uploads/photo.jpg"; echo secret > "$PROJ/data/settings.json"
   echo x > "$PROJ/.git/HEAD"; echo x > "$PROJ/.docs/plan.md"
+  mkdir -p "$PROJ/pi/test" "$PROJ/pi/updater/test" "$PROJ/pi/templates"
+  printf '#!/usr/bin/env bash\necho install\n' > "$PROJ/pi/install.sh"
+  printf '#!/usr/bin/env bash\necho handoff\n' > "$PROJ/pi/prepare-handoff.sh"
+  cp "$HERE/../pi/bootstrap.sh" "$PROJ/pi/bootstrap.sh"
+  echo upd > "$PROJ/pi/updater/frame-update.sh"
+  echo t > "$PROJ/pi/templates/a.conf"
+  echo t > "$PROJ/pi/test/x.test.sh"; echo t > "$PROJ/pi/updater/test/y.test.sh"
+  echo junk > "$PROJ/pi/.DS_Store"
+  printf '#!/bin/sh\n' > "$PROJ/start.sh"
   export FRAME_PROJECT_DIR="$PROJ" FRAME_RELEASE_OUT="$OUTD"
 }
 
@@ -59,7 +68,7 @@ t_contents() {
   assert_true "skip-install omits node_modules" test -z "$(grep node_modules <<< "$list")"
   local x="$SB/x"; mkdir "$x"; tar -xzf "$tgz" -C "$x"
   assert_eq "$(cat "$x/VERSION")" v1.2.3 "VERSION content"
-  assert_eq "$(ls "$OUTD" | wc -l | tr -d ' ')" 2 "only the two assets in out dir"
+  assert_eq "$(ls "$OUTD" | wc -l | tr -d ' ')" 6 "only the six assets in out dir"
 }
 
 t_invalid_tags() {
@@ -80,8 +89,43 @@ t_twice() {
   run_release v1.2.3 --skip-build --skip-install
   run_release v1.2.3 --skip-build --skip-install
   assert_eq "$RC" 0 "second run exit"
-  assert_eq "$(ls "$OUTD" | tr '\n' ' ')" "frame-v1.2.3.tar.gz frame-v1.2.3.tar.gz.sha256 " "outputs"
+  assert_eq "$(ls "$OUTD" | LC_ALL=C sort | tr '\n' ' ')" "bootstrap.sh bootstrap.sh.sha256 frame-installer-v1.2.3.tar.gz frame-installer-v1.2.3.tar.gz.sha256 frame-v1.2.3.tar.gz frame-v1.2.3.tar.gz.sha256 " "outputs"
   assert_eq "$(cat "$OUTD/frame-v1.2.3.tar.gz.sha256")" "$(sha_of "$OUTD/frame-v1.2.3.tar.gz")  frame-v1.2.3.tar.gz" "sha matches after rerun"
+}
+
+t_installer_bundle() {
+  new_project
+  run_release v1.2.3 --skip-build --skip-install
+  assert_eq "$RC" 0 "exit code"
+  local tgz="$OUTD/frame-installer-v1.2.3.tar.gz" sum="$OUTD/frame-installer-v1.2.3.tar.gz.sha256" boot="$OUTD/bootstrap.sh"
+  assert_eq "$(cat "$sum")" "$(sha_of "$tgz")  frame-installer-v1.2.3.tar.gz" "installer sha256 file content"
+  assert_eq "$(cat "$boot.sha256")" "$(sha_of "$boot")  bootstrap.sh" "bootstrap sha256 file content"
+  local list e
+  list="$(tar -tzf "$tgz")"
+  for e in pi/install.sh pi/prepare-handoff.sh pi/bootstrap.sh pi/updater/frame-update.sh pi/templates/a.conf start.sh VERSION; do
+    assert_true "installer lists $e" grep -Eqx "(\./)?$e" <<< "$list"
+  done
+  assert_true "installer: only pi/, start.sh, VERSION" test -z "$(grep -Ev '^(pi(/.*)?|start\.sh|VERSION)$' <<< "$list")"
+  assert_true "installer: no tests" test -z "$(grep -E '(^|/)test(/|$)' <<< "$list")"
+  assert_true "installer: no .DS_Store" test -z "$(grep -E 'DS_Store|(^|/)\._' <<< "$list")"
+  assert_true "installer: no app files" test -z "$(grep -E '^(dist|node_modules|uploads|data)(/|$)' <<< "$list")"
+  local x="$SB/xi"; mkdir "$x"; tar -xzf "$tgz" -C "$x"
+  assert_eq "$(cat "$x/VERSION")" v1.2.3 "installer VERSION content"
+  assert_true "install.sh executable" test -x "$x/pi/install.sh"
+  assert_true "start.sh executable" test -x "$x/start.sh"
+  assert_true "bootstrap.sh executable" test -x "$boot"
+  assert_true "bootstrap default tag stamped" grep -qx 'RELEASE_TAG="v1.2.3"' "$boot"
+  assert_true "bundled bootstrap stamped too" grep -qx 'RELEASE_TAG="v1.2.3"' "$x/pi/bootstrap.sh"
+  assert_true "source bootstrap untouched" grep -qx 'RELEASE_TAG="@RELEASE_TAG@"' "$HERE/../pi/bootstrap.sh"
+  assert_true "stamped bootstrap parses" bash -n "$boot"
+}
+
+t_missing_installer() {
+  new_project
+  rm -f "$PROJ/pi/install.sh"
+  run_release v1.2.3 --skip-build --skip-install
+  assert_true "missing pi/install.sh rejected" test "$RC" -ne 0
+  assert_true "nothing created" test ! -e "$OUTD"
 }
 
 t_missing_dist() {
@@ -130,7 +174,7 @@ STUB
   assert_true "installed index.js" test -f "$data/releases/v1.2.3/dist/server/index.js"
 }
 
-for t in t_contents t_invalid_tags t_twice t_missing_dist t_updater_accepts; do
+for t in t_contents t_invalid_tags t_twice t_installer_bundle t_missing_installer t_missing_dist t_updater_accepts; do
   echo "== $t"
   "$t"
 done

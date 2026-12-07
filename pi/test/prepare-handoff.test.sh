@@ -437,7 +437,7 @@ INSTALL="$PI/install.sh"
 summary_text="$(sed -n '/^summary() {/,/^}/p' "$INSTALL")"
 assert_contains "$summary_text" 'http://$NAME.local/' "install summary prints the port-80 admin URL"
 assert_not_contains "$summary_text" ':3000' "install summary no longer mentions :3000"
-assert_contains "$summary_text" "sudo ./pi/prepare-handoff.sh --clear-photos|--keep-photos" "install summary points at prepare-handoff"
+assert_contains "$summary_text" 'sudo $(qcmd "$HERE/prepare-handoff.sh") --clear-photos|--keep-photos' "install summary points at prepare-handoff"
 
 echo "prepare-handoff tests: $PASS passed, $FAIL failed"
 [[ "$FAIL" -eq 0 ]]

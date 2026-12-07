@@ -65,12 +65,19 @@ also in RAM, everything is lost at the next power cut. The installer sets
 - [ ] Get a release to install from. Section 7.1 publishes `v0.1.0`; use that tag. For the offline
   path, on another machine run `gh release download <tag> -R dbanksdesign/rpi-frame -D ~/rel/<tag>`
   and copy `~/rel` to the Pi.
-- [ ] `git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame` (on the branch you
-  are testing), from the **LAN**, not over Tailscale.
-- [ ] `./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints 14 steps
-  and changes nothing.
-- [ ] `./pi/install.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel --tag <tag>`
-  runs to the end. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
+- [ ] From the **LAN**, not over Tailscale:
+  `curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/<tag>/bootstrap.sh`
+  (and `bootstrap.sh.sha256`; `sha256sum -c bootstrap.sh.sha256` says OK). To test an unreleased
+  branch instead, `git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame` on that
+  branch and use `./pi/install.sh` (without `--tag` unless you pass `--release-dir`) wherever
+  this checklist says `bash bootstrap.sh`, and `./pi/` wherever it says `/usr/local/lib/photo-frame/installer/current/pi/`.
+- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints "verified
+  sha256 ...", then 14 steps, and changes nothing (`/usr/local/lib/photo-frame/installer` does
+  not exist yet).
+- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel` (or
+  without `--release-dir` to download the app too) runs to the end.
+  `ls -l /usr/local/lib/photo-frame/installer` shows `current -> <tag>` and a root-owned `<tag>/`.
+  The last lines print the handoff command as `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh ...`. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
   MiB" and "ok: root filesystem is now ... MiB", then "creating a partition on ...", and the
   card still works afterwards (`df -h /` shows about 16 GiB). Step 3's apt run has room.
   Step 13 ends with "the server passed its health check". The last line says to reboot; the
@@ -131,9 +138,9 @@ also in RAM, everything is lost at the next power cut. The installer sets
   **does not** (the root really is in RAM). Remove the first two with `sudo rm`.
 - [ ] `systemctl --failed` is empty. `systemctl list-units --type=mount | grep -i fail` is empty.
 - [ ] Round trip **with the installer, never the raspi-config menu** (its disable does not match
-  the `recurse=0` token): `sudo ./pi/install.sh --owner-key ~/owner.pub --writable`, `sudo reboot`:
+  the `recurse=0` token): `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable`, `sudo reboot`:
   `/proc/cmdline` has no `overlayroot=` token and `echo x | sudo tee /etc/writable-test` still
-  exists after another reboot. Remove it. Then re-run `./pi/install.sh --owner-key ~/owner.pub`
+  exists after another reboot. Remove it. Then re-run `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub`
   and `sudo reboot` to turn the overlay back on (README, "Maintaining a frame"): `/proc/cmdline`
   has `overlayroot=tmpfs:recurse=0` exactly once again. A normal run with the overlay on must
   **refuse** (preflight): confirm that message once.
@@ -141,7 +148,7 @@ also in RAM, everything is lost at the next power cut. The installer sets
 > **If this fails:** `/data` shows `overlay` or the files vanish: `pi/install.sh`,
 > `cmdline_overlay_enable` and `step_overlay`; `/boot/firmware/cmdline.txt` (first line);
 > `raspi-config nonint enable_overlayfs` (verify what it wrote). To get the card writable again,
-> use `sudo ./pi/install.sh --owner-key ~/owner.pub --writable` and reboot. If you cannot log in, edit
+> use `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable` and reboot. If you cannot log in, edit
 > `/boot/firmware/cmdline.txt` on another machine and remove every `overlayroot=tmpfs...` token,
 > or copy `cmdline.txt.photo-frame.orig` over it: that backup has no `overlayroot=` token, so the
 > frame boots writable with the overlay off (check its first line has `root=` first).
@@ -170,7 +177,7 @@ come back here after it).
 
 - [ ] Re-flash a card (or use a second spare) and boot it **with** `resize` left in `cmdline.txt`,
   so the card is expanded: no unallocated space and no `FRAMEDATA`.
-  Run `./pi/install.sh --owner-key ~/owner.pub --release-dir ~/rel --tag <tag>`.
+  Run `bash bootstrap.sh --owner-key ~/owner.pub --release-dir ~/rel` (bootstrap.sh from section 1.2).
 - [ ] Step 2 says "not growing the root partition: it is already ... MiB" (or "no unallocated
   space"). It installs, prints the manual partition steps (re-flash without `resize`, or shrink
   on another machine), and `/data` is a plain directory
@@ -400,7 +407,7 @@ nobody's frame on an older version waiting for an update.
   `frame-v0.1.0.tar.gz` and `frame-v0.1.0.tar.gz.sha256`. The tag must be newer than any version
   the frame already runs.
 - [ ] Install a frame from it (section 1.2, offline `--release-dir` or the default
-  `./pi/install.sh --owner-key ~/owner.pub` which fetches the latest release). Admin page "Software
+  `bash bootstrap.sh --owner-key ~/owner.pub` with that release's `bootstrap.sh`, which also fetches the app). Admin page "Software
   Update" shows "Installed version: v0.1.0".
 
 ### 7.2 A normal update
@@ -536,8 +543,8 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   status and the journal: `cp /data/log/power-log.csv ~/power-log-<date>.csv` (and `scp` it away),
   then fill in section 12.
 
-- [ ] `sudo ./pi/prepare-handoff.sh --dry-run --clear-photos` lists the plan and changes nothing.
-- [ ] `sudo ./pi/prepare-handoff.sh --clear-photos` (or `--keep-photos`). Type `handoff` when
+- [ ] `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos` lists the plan and changes nothing.
+- [ ] `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --clear-photos` (or `--keep-photos`). Type `handoff` when
   asked. **Do not press Ctrl-C after confirming**: once it starts, the script ignores Ctrl-C
   (and a dropped session), because stopping it half-way would leave the frame half-wiped. Press
   Ctrl-C once anyway and confirm it keeps going. Watch it finish and power off. Output is also in

@@ -276,7 +276,7 @@ assert_eq "$(plan 1056768 "$DUMP_PI" "$FREE_UNALIGNED")" "9447424 7329792" "plan
 # ---- 7a. regexes do not depend on the locale ----------------------------------
 # Under en_GB.UTF-8 on the Pi (glibc), [ -~] in the key regex rejected a normal
 # key comment. Every script with letter ranges pins byte-order collation.
-for f in "$PI/install.sh" "$PI/prepare-handoff.sh" "$PI/updater/frame-update.sh" "$PI/units/tailscale-operator.sh"; do
+for f in "$PI/install.sh" "$PI/prepare-handoff.sh" "$PI/updater/frame-update.sh" "$PI/units/tailscale-operator.sh" "$PI/bootstrap.sh"; do
   if grep -qF 'export LC_COLLATE=C' "$f"; then ok; else bad "$(basename "$f") does not pin LC_COLLATE=C"; fi
 done
 for loc in en_GB.UTF-8 en_US.UTF-8; do
@@ -287,6 +287,66 @@ for loc in en_GB.UTF-8 en_US.UTF-8; do
     assert_eq "$R" "refused" "uppercase hostname refused under $loc"
   fi
 done
+
+# ---- 7a2. netplan -> keyfile move (real run against a sandbox) ---------------
+NP="$ROOT/netplan-mig"
+NPBIN="$NP/bin"
+mkdir -p "$NPBIN"
+# install(1) without -o/-g (not root here); nmcli lists nothing; no netplan binary.
+printf '#!/usr/bin/env bash\na=(); while [[ $# -gt 0 ]]; do case $1 in -o|-g) shift 2;; *) a+=("$1"); shift;; esac; done; exec /usr/bin/install "${a[@]}"\n' > "$NPBIN/install"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$NPBIN/nmcli"
+chmod +x "$NPBIN/install" "$NPBIN/nmcli"
+U1=11111111-1111-1111-1111-111111111111
+U2=22222222-2222-2222-2222-222222222222
+np_setup() { # fresh etc/netplan, run dir and keyfile dir
+  rm -rf "$NP/etc" "$NP/run" "$NP/keys"
+  mkdir -p "$NP/etc" "$NP/run" "$NP/keys"
+}
+np_run_profile() { printf '[connection]\nid=netplan-%s\nuuid=%s\ntype=wifi\n[wifi-security]\npsk=secret\n' "$1" "$2" > "$NP/run/netplan-$1.nmconnection"; }
+np_migrate() {
+  OUT="$(PATH="$NPBIN:/usr/bin:/bin" bash -c 'source "$1"; NETPLAN_DIR=$2/etc; NM_RUN_DIR=$2/run; NM_KEYFILE_DIR=$2/keys
+    as_root() { "$@"; }; run() { printf "RUN %s\n" "$*"; "$@"; }; SECURE_PATH=/nonexistent; DRY=0; migrate_netplan' _ "$INSTALL" "$NP" 2>&1)"
+  RC=$?
+}
+# normal: both NetworkManager profiles copied, their YAML deleted, /run copies gone
+np_setup; np_run_profile wlan0-Home "$U1"; np_run_profile eth0 "$U2"
+: > "$NP/etc/90-NM-$U1.yaml"; : > "$NP/etc/90-NM-$U2.yaml"
+np_migrate
+assert_eq "$RC" 0 "netplan move exit"
+if [[ -f "$NP/keys/wlan0-Home.nmconnection" && -f "$NP/keys/eth0.nmconnection" ]]; then ok; else bad "keyfiles copied"; fi
+assert_eq "$(ls "$NP/etc")" "" "NetworkManager's YAML deleted after the copy"
+assert_eq "$(ls "$NP/run")" "" "generated /run profiles removed"
+assert_contains "$OUT" "ok: no netplan profiles left" "reports success"
+# Bugbot (high): YAML but no NetworkManager profile to copy -> nothing deleted
+np_setup; : > "$NP/etc/90-NM-$U1.yaml"; printf 'wifis: secret\n' > "$NP/etc/50-cloud-init.yaml"
+np_migrate
+assert_eq "$RC" 0 "nothing to copy: no failure"
+assert_eq "$(ls "$NP/etc" | tr '\n' ' ')" "50-cloud-init.yaml 90-NM-$U1.yaml " "nothing to copy: no YAML deleted"
+assert_contains "$OUT" "kept $NP/etc/90-NM-$U1.yaml" "nothing to copy: says what it kept"
+assert_not_contains "$OUT" "ok: no netplan profiles left" "nothing to copy: no success claim"
+# YAML that is not NetworkManager's own file is kept even when profiles were copied
+np_setup; np_run_profile wlan0-Home "$U1"; : > "$NP/etc/90-NM-$U1.yaml"; : > "$NP/etc/50-cloud-init.yaml"
+np_migrate
+assert_eq "$(ls "$NP/etc")" "50-cloud-init.yaml" "only the copied profile's YAML deleted"
+assert_contains "$OUT" "kept $NP/etc/50-cloud-init.yaml" "foreign YAML reported"
+# Bugbot (medium): re-run after an interrupted move (identical keyfile already there) finishes it
+np_setup; np_run_profile wlan0-Home "$U1"; : > "$NP/etc/90-NM-$U1.yaml"
+cp "$NP/run/netplan-wlan0-Home.nmconnection" "$NP/keys/wlan0-Home.nmconnection"
+np_migrate
+assert_eq "$RC" 0 "re-run exit"
+assert_contains "$OUT" "already copied" "re-run recognises the earlier copy"
+assert_eq "$(ls "$NP/etc")" "" "re-run deletes the YAML"
+# a different keyfile already at the destination: left alone, YAML kept
+np_setup; np_run_profile wlan0-Home "$U1"; : > "$NP/etc/90-NM-$U1.yaml"
+printf 'mine\n' > "$NP/keys/wlan0-Home.nmconnection"
+np_migrate
+assert_eq "$RC" 0 "conflict: no failure"
+assert_eq "$(cat "$NP/keys/wlan0-Home.nmconnection")" "mine" "conflict: existing keyfile untouched"
+assert_eq "$(ls "$NP/etc")" "90-NM-$U1.yaml" "conflict: YAML kept"
+# no YAML at all: nothing to do
+np_setup
+np_migrate
+assert_contains "$OUT" "no netplan profiles in" "no YAML: nothing to do"
 
 # ---- 7b. root grow planner (pure function) -----------------------------------
 grow() { bash -c 'source "$1"; plan_root_grow "$2" "$3" "$4"' _ "$INSTALL" "$@" 2> /dev/null; }
@@ -418,7 +478,7 @@ assert_contains "$TS_BIND" "x-systemd.before=tailscaled.service" "Tailscale bind
 assert_contains "$NM_BIND" "nofail" "NM bind still nofail"
 assert_contains "$OUT" "delete originals under /etc/NetworkManager/system-connections" "NM originals removed from root"
 assert_contains "$OUT" "delete originals under /var/lib/tailscale" "Tailscale originals removed from root"
-assert_contains "$OUT" "sudo ./pi/prepare-handoff.sh --clear-photos|--keep-photos" "handoff note: prepare-handoff"
+assert_contains "$OUT" "sudo $PI/prepare-handoff.sh --clear-photos|--keep-photos" "handoff note: prepare-handoff"
 assert_contains "$OUT" "admin page: http://photoframe.local/" "summary admin URL is port 80"
 assert_not_contains "$OUT" "photoframe.local:3000" "summary no longer prints :3000"
 assert_contains "$OUT" "overlayroot=tmpfs:recurse=0" "overlay must not recurse into /data"
