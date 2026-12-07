@@ -22,12 +22,15 @@ done
 echo "Server is ready! Waiting 5 more seconds..."
 sleep 5
 
+# Raspberry Pi OS trixie installs /usr/bin/chromium; bookworm also had chromium-browser.
+CHROMIUM="$(command -v chromium || command -v chromium-browser || echo chromium)"
+
 # Launch browser in kiosk mode and restart it if it exits (crash, OOM kill, ...).
 while true; do
   # If a Chromium is already running (e.g. started elsewhere), don't pile on
   while pgrep -x chromium > /dev/null; do sleep 10; done
 
-  DISPLAY=:0 chromium-browser \
+  DISPLAY=:0 "$CHROMIUM" \
     --kiosk \
     --start-fullscreen \
     --app=http://localhost:3000/slideshow \

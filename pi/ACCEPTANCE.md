@@ -47,14 +47,18 @@ also in RAM, everything is lost at the next power cut. The installer sets
 
 ### 1.1 Prepare the card (SPARE CARD ONLY)
 
-- [ ] Flash Raspberry Pi OS **64-bit with desktop, bookworm** with Raspberry Pi Imager. In Imager
+- [ ] Flash Raspberry Pi OS **64-bit with desktop, trixie** with Raspberry Pi Imager. In Imager
   set a user and your WiFi. Do not enable SSH there.
-- [ ] Boot once so the OS grows the root partition. Then, with the card in another Linux machine,
-  shrink the root partition so at least 2 GiB is unallocated after it (GParted, or the CLI steps
-  in `pi/README.md`, "One-time manual step"). Leave the space **unallocated** so the installer's
-  create-partition path is what gets tested.
-- [ ] On the Pi, `lsblk` shows the root partition with free space after it and no `FRAMEDATA`
-  partition yet.
+- [ ] **Before the first boot**: take the card out and put it back in, open `cmdline.txt` on the
+  `bootfs` volume, delete the word `resize` (one long line; change nothing else), save, eject
+  (`pi/README.md`, "One-time manual step"). Do not create any partition: the installer's
+  grow-root and create-partition paths are what gets tested.
+- [ ] Boot. On the Pi, `lsblk` shows the root partition at about 5 GiB, `df -h /` shows it
+  nearly full, and `sudo sfdisk -F /dev/mmcblk0` shows the rest of the card unallocated after
+  it. `cat /proc/cmdline` has no `resize`. No `FRAMEDATA` partition yet.
+- [ ] Note what Imager left, for 1.2: `ls /etc/netplan` (expect `90-NM-*.yaml` files),
+  `nmcli -f NAME,FILENAME connection show` (WiFi loaded from `/run/NetworkManager/...netplan-*`),
+  `ls /boot/firmware/{user-data,network-config,meta-data}`.
 
 ### 1.2 Install
 
@@ -66,10 +70,26 @@ also in RAM, everything is lost at the next power cut. The installer sets
 - [ ] `./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints 14 steps
   and changes nothing.
 - [ ] `./pi/install.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel --tag <tag>`
-  runs to the end. Step 4 creates the partition: it prints "creating a partition on ..." and the
-  card still works afterwards. Step 13 ends with "the server passed its health check". The last
-  line says to reboot; the installer never reboots by itself.
+  runs to the end. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
+  MiB" and "ok: root filesystem is now ... MiB", then "creating a partition on ...", and the
+  card still works afterwards (`df -h /` shows about 16 GiB). Step 3's apt run has room.
+  Step 13 ends with "the server passed its health check". The last line says to reboot; the
+  installer never reboots by itself.
 - [ ] No `WARNING` about a kept WiFi or Tailscale file. If there is one, delete that file by hand.
+- [ ] Step 6 printed "netplan profile netplan-wlan0-... -> /etc/NetworkManager/system-connections/..."
+  and "ok: no netplan profiles left". The SSH session (over WiFi or Ethernet) did **not** drop.
+  `ls /etc/netplan` is empty. `nmcli -f NAME,FILENAME connection show` lists the WiFi with a
+  file under `/etc/NetworkManager/system-connections` (that is `/data/system/NetworkManager`).
+- [ ] Where do **new** profiles go? `sudo nmcli connection add type dummy ifname dummy9 con-name
+  acceptance-probe autoconnect no`, then `nmcli -f NAME,FILENAME connection show acceptance-probe`:
+  the file is under `/etc/NetworkManager/system-connections`, and `ls /etc/netplan` is still
+  empty. `sudo nmcli connection delete acceptance-probe`. (If it lands in `/etc/netplan`, the
+  setup page's WiFi and the Hotspot would not survive a reboot with the overlay on: stop and fix
+  `migrate_netplan` first.)
+- [ ] Step 12: `/etc/cloud/cloud-init.disabled` exists and
+  `ls /boot/firmware/{user-data,network-config,meta-data}` finds none of them.
+- [ ] `cat /etc/rpi/swap.conf.d/photo-frame.conf` says `Mechanism=zram`. After the reboot in 1.3,
+  `swapon --show` lists only `/dev/zram0` (no loop device / `/var/swap`).
 - [ ] `lsblk -f` shows an ext4 partition labelled `FRAMEDATA`.
 - [ ] `ls -l /boot/firmware/cmdline.txt.photo-frame.orig` exists and `head -1` of it is the
   pre-overlay command line: no `overlayroot=` token, has `root=`, and otherwise the same as the
@@ -78,8 +98,9 @@ also in RAM, everything is lost at the next power cut. The installer sets
   token); restoring it boots writable with the overlay off. A re-run leaves it alone (a backup
   with a token, from an earlier installer version, is cleaned and the old file kept as
   `cmdline.txt.photo-frame.orig.old`).
-- [ ] Re-run the same command. It finishes again without errors and without a second partition
-  (idempotent). Fail: `pi/install.sh`, functions `step_data_partition` and `create_partition`.
+- [ ] Re-run the same command. It finishes again without errors, without growing root again and
+  without a second partition (idempotent). Fail: `pi/install.sh`, functions
+  `step_data_partition`, `grow_root`, `create_partition` and `migrate_netplan`.
 
 ### 1.3 Overlay and persistence
 
@@ -98,6 +119,8 @@ also in RAM, everything is lost at the next power cut. The installer sets
   echo ok | sudo tee /etc/acceptance-root-test.txt
   sudo reboot
   ```
+- [ ] After the reboot, `hostnamectl hostname` is still `photoframe` (cloud-init would have put
+  Imager's name back) and `ls /etc/netplan` is still empty.
 - [ ] After the reboot: `/data/acceptance-test.txt` and
   `/etc/NetworkManager/system-connections/acceptance-test.txt` **exist**. `/etc/acceptance-root-test.txt`
   **does not** (the root really is in RAM). Remove the first two with `sudo rm`.
@@ -140,9 +163,12 @@ come back here after it).
 
 ### 1.5 No-partition fallback (SPARE CARD, re-flash)
 
-- [ ] Re-flash a card (or use a second spare) with **no** unallocated space and no `FRAMEDATA`.
+- [ ] Re-flash a card (or use a second spare) and boot it **with** `resize` left in `cmdline.txt`,
+  so the card is expanded: no unallocated space and no `FRAMEDATA`.
   Run `./pi/install.sh --owner-key ~/owner.pub --release-dir ~/rel --tag <tag>`.
-- [ ] It installs, prints the manual partition steps, and `/data` is a plain directory
+- [ ] Step 2 says "not growing the root partition: it is already ... MiB" (or "no unallocated
+  space"). It installs, prints the manual partition steps (re-flash without `resize`, or shrink
+  on another machine), and `/data` is a plain directory
   (`findmnt /data` prints nothing). After a reboot `/proc/cmdline` has **no** `overlayroot` and
   the root is writable. The slideshow works.
 - [ ] Optional: `--data-partition /dev/<new partition>` on an empty partition formats and uses it;
@@ -153,7 +179,8 @@ come back here after it).
 ## 2. Kiosk, Node and sharp
 
 - [ ] `node --version` prints `v26.x`. `apt-cache policy nodejs | head -5` shows the `node_26.x`
-  NodeSource repo. `tailscale version`, `chromium-browser --version` work.
+  NodeSource repo. `tailscale version`, `chromium --version` work. `apt-cache policy tailscale`
+  shows the `pkgs.tailscale.com/stable/debian trixie` repo.
 - [ ] `getent passwd frame`; `id frame` includes `netdev`; `sudo -u frame tailscale status` does not
   say "access denied" (operator set).
 - [ ] On the LCD, after boot, with nothing touched: Chromium shows the slideshow (or the setup
@@ -163,7 +190,9 @@ come back here after it).
   `timeout: 0` and DPMS timeouts all 0 (verify the auth works; otherwise read it from a keyboard
   session). Leave the frame an hour and confirm the screen never blanks.
 - [ ] `loginctl list-sessions` shows `frame` in an X11 session; `cat /etc/lightdm/lightdm.conf.d/50-photo-frame.conf`
-  names `LXDE-pi-x`. `pgrep -a unclutter` and `pgrep -a chromium | head -1` show them running.
+  names `rpd-x` (no `@XSESSION@` left). `grep -E '^(user|autologin|greeter)-session' /etc/lightdm/lightdm.conf`
+  shows `rpd-x` and `pi-greeter-x` (raspi-config's W1), not `rpd-labwc`. `pgrep -a labwc` prints
+  nothing. `pgrep -a unclutter` and `pgrep -a chromium | head -1` show them running.
 - [ ] Kill Chromium (`sudo pkill chromium`): it comes back within about 10 s (`start.sh` loops).
 - [ ] **Display Off/On** (verify on hardware): on the admin page press the monitor button in the
   header ("Turn display off", green). The LCD goes dark, no "Failed to toggle display" alert
@@ -180,7 +209,7 @@ come back here after it).
 - [ ] `ls /data/current/node_modules | head -3` exists and `which npm` is not needed: the
   production tarball runs without running `npm` on the frame.
 
-> **If this fails:** `pi/install.sh` `step_kiosk`; `/home/frame/.config/lxsession/LXDE-pi/autostart`
+> **If this fails:** `pi/install.sh` `step_kiosk`; `/home/frame/.config/lxsession/rpd-x/autostart`
 > (should be one line pointing to `/usr/local/lib/photo-frame/start.sh`); `journalctl -u photo-frame-server -b`;
 > `/etc/lightdm/lightdm.conf` (autologin lines).
 
@@ -216,7 +245,7 @@ come back here after it).
 
 > **If this fails:** the login URL never appears: `journalctl -u photo-frame-server -b | grep -i tailscale`,
 > `server/setup/tailscale.ts` (`tailscale up` is run as `frame`),
-> `tailscale set --operator=frame` (installer step 3, and `/usr/local/lib/photo-frame/tailscale-operator.sh`
+> `tailscale set --operator=frame` (installer step 4, and `/usr/local/lib/photo-frame/tailscale-operator.sh`
 > from `pi/units/tailscale-operator.sh`, run by the unit's `ExecStartPre`), `pi/units/photo-frame-server.service`.
 > "Access denied: checkprefs access denied" in the journal means the operator is not set.
 
@@ -500,7 +529,10 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
 - [ ] Boot the Pi again **without an Ethernet cable** (a cable counts as online, so no setup screen
   would appear). It shows the WiFi setup screen, `PhotoFrame-Setup`, after about a minute.
 - [ ] Log in at the keyboard (or plug in Ethernet now, after seeing the setup screen) and check (as appropriate for the mode):
-  `nmcli connection show` has no WiFi profile, `tailscale status` says logged out, `sudo ls /data/uploads`
+  `nmcli connection show` has no WiFi profile, `ls /etc/netplan` is empty and
+  `/boot/firmware/network-config` does not exist (nowhere left holding the owner's WiFi password;
+  `sudo grep -rl '<your WiFi password>' /etc /boot/firmware /data 2> /dev/null` finds nothing),
+  `tailscale status` says logged out, `sudo ls /data/uploads`
   is empty (for `--clear-photos`) or still has the photos (for `--keep-photos`),
   `/data/update-status.json` is gone, `sudo journalctl --disk-usage` is small.
 - [ ] The owner's key is still there: `grep -c . /home/<user>/.ssh/authorized_keys` is at least 1, and
