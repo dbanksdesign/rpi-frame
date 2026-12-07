@@ -24,8 +24,37 @@ export COPYFILE_DISABLE=1
 
 STUBS="$ROOT/stubs"
 mkdir -p "$STUBS"
-printf '#!/usr/bin/env bash\nexec "$@"\n' > "$STUBS/sudo"
-chmod +x "$STUBS/sudo"
+# Fake sudo that behaves like root for permissions: a directory made with
+# "sudo mktemp -d" is root-only (0700, root-owned), so the caller cannot look
+# inside it. Without root we model that as mode 000 for the caller, opened
+# up only while a sudo command runs, until "sudo chmod" makes it readable.
+# (Bugbot on dbanksdesign/rpi-frame#3: a plain "exec" stub hid a user-side
+# check of the stage that always failed for real.)
+ROOTONLY="$STUBS/rootonly.list"
+cat > "$STUBS/sudo.rootlike" << 'STUB'
+#!/usr/bin/env bash
+list="${ROOTONLY:?}"
+touch "$list"
+while IFS= read -r d; do if [[ -d "$d" ]]; then chmod 0700 "$d"; fi; done < "$list"
+rc=0
+if [[ "$1" == mktemp ]]; then
+  out="$("$@")" || rc=$?
+  printf '%s\n' "$out"
+  if [[ $rc -eq 0 ]]; then printf '%s\n' "$out" >> "$list"; fi
+else
+  "$@" || rc=$?
+  if [[ "$1" == chmod ]]; then
+    target="${!#}"
+    grep -vxF -- "$target" "$list" > "$list.new"; mv "$list.new" "$list"
+  fi
+fi
+while IFS= read -r d; do if [[ -d "$d" ]]; then chmod 000 "$d"; fi; done < "$list"
+exit $rc
+STUB
+chmod +x "$STUBS/sudo.rootlike"
+export ROOTONLY
+use_rootlike_sudo() { cp "$STUBS/sudo.rootlike" "$STUBS/sudo"; chmod +x "$STUBS/sudo"; }
+use_rootlike_sudo
 
 # A stand-in install.sh: records where it runs from and every argument.
 STUB_INSTALL='#!/usr/bin/env bash
@@ -207,7 +236,7 @@ assert_contains "$OUT" "would install it to $IROOT/v1.2.3" "dry-run says where"
 assert_true "nothing installed" test ! -e "$IROOT"
 assert_true "sudo not used" test ! -e "$STUBS/sudo.called"
 assert_eq "$(ls -A "$TMPD")" "" "temp dir cleaned"
-printf '#!/usr/bin/env bash\nexec "$@"\n' > "$STUBS/sudo"
+use_rootlike_sudo
 
 echo "== end to end: real release bundle, real install.sh --dry-run"
 new_sandbox

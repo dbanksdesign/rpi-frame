@@ -168,7 +168,8 @@ as_root install -d -m 0755 "$INSTALLER_ROOT"
 STAGE="$(as_root mktemp -d "$INSTALLER_ROOT/.$TAG.XXXXXX")"
 as_root tar -xzf "$WORK/$NAME" -C "$STAGE" --no-same-owner \
   || { as_root rm -rf "$STAGE"; die "could not unpack $NAME" 10; }
-if [[ ! -f "$STAGE/pi/install.sh" ]]; then
+# The stage is root-owned 0700 (made with sudo): check it as root too.
+if ! as_root test -f "$STAGE/pi/install.sh"; then
   as_root rm -rf "$STAGE"
   die "$NAME has no pi/install.sh" 10
 fi
