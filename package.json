@@ -12,6 +12,7 @@
     "test:release": "bash scripts/make-release.test.sh",
     "test:install": "bash pi/test/install-dry-run.test.sh",
     "test:handoff": "bash pi/test/prepare-handoff.test.sh",
+    "test:bootstrap": "bash pi/test/bootstrap.test.sh",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "nodemon --watch server --ext ts --exec tsx server/index.ts",
     "dev:client": "vite",
