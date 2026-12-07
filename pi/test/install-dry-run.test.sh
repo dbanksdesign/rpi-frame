@@ -74,7 +74,7 @@ L_OVL="$(printf '%s\n' "$OUT" | grep -n 'raspi-config nonint enable_overlayfs' |
 L_13="$(printf '%s\n' "$OUT" | grep -n '^\[13/14\]' | cut -d: -f1)"
 if [[ -n "$L_OVL" && -n "$L_13" && "$L_OVL" -gt "$L_13" ]]; then ok; else bad "enable_overlayfs must come after step 13"; fi
 
-for title in "Preflight" "Packages" "Users" "Data partition" "Data layout" "Persistence" \
+for title in "Preflight" "Packages" "Users" "Disk layout" "Data layout" "Persistence" \
   "Updater" "systemd units" "NetworkManager" "SSH" "Kiosk" "Hostname" "First release"; do
   assert_contains "$OUT" "$title" "step title $title"
 done
@@ -85,7 +85,32 @@ assert_contains "$OUT" "visudo -cf" "sudoers validated"
 assert_contains "$OUT" "photo-frame-server.service" "server unit"
 assert_contains "$OUT" "address=/#/10.42.0.1" "captive DNS"
 assert_contains "$OUT" "autologin-user=frame" "autologin"
-assert_contains "$OUT" "autologin-session=LXDE-pi-x" "X11 session"
+assert_contains "$OUT" "autologin-session=rpd-x" "X11 session (trixie name in a dry run)"
+assert_contains "$OUT" "user-session=rpd-x" "X11 user session"
+assert_not_contains "$OUT" "@XSESSION@" "session placeholder filled in"
+assert_contains "$OUT" "/home/frame/.config/lxsession/rpd-x/autostart" "autostart for lxsession -s rpd-x"
+# Disk layout runs before the packages: an unexpanded image has no room for apt.
+TITLE_2="$(printf '%s\n' "$OUT" | grep -E '^\[2/14\]')"
+assert_contains "$TITLE_2" "Disk layout" "step 2 is the disk layout"
+assert_contains "$(printf '%s\n' "$OUT" | grep -E '^\[3/14\]')" "Packages" "step 3 is packages"
+assert_contains "$OUT" "grow the root partition" "plans to grow an unexpanded root"
+assert_contains "$OUT" "sfdisk --no-reread -N" "root grows with sfdisk -N"
+assert_contains "$OUT" "resize2fs <root partition>" "root filesystem grows online"
+assert_contains "$OUT" "Debian/Raspberry Pi OS 13 (trixie) or 12 (bookworm)" "accepts trixie and bookworm"
+assert_contains "$OUT" "pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg" "Tailscale key for the release"
+assert_contains "$OUT" "https://pkgs.tailscale.com/stable/debian trixie main" "Tailscale repo for the release"
+assert_not_contains "$OUT" "debian bookworm main" "no hard-coded bookworm repo"
+assert_contains "$OUT" "chromium (or chromium-browser) is on PATH" "either Chromium name"
+# trixie: netplan profiles become keyfiles on /data; zram-only swap; cloud-init off
+assert_contains "$OUT" "netplan-*.nmconnection" "netplan profiles migrated"
+assert_contains "$OUT" "netplan generate" "netplan output regenerated"
+L_NMBIND="$(printf '%s\n' "$OUT" | grep -n '^    \$ mount /etc/NetworkManager/system-connections' | head -n 1 | cut -d: -f1)"
+L_NETPLAN="$(printf '%s\n' "$OUT" | grep -n 'netplan generate' | head -n 1 | cut -d: -f1)"
+if [[ -n "$L_NMBIND" && -n "$L_NETPLAN" && "$L_NETPLAN" -gt "$L_NMBIND" ]]; then ok; else bad "netplan migration must come after the system-connections bind mount"; fi
+assert_contains "$OUT" "/etc/rpi/swap.conf.d/photo-frame.conf" "swap drop-in"
+assert_contains "$OUT" "Mechanism=zram" "zram-only swap"
+assert_contains "$OUT" "/etc/cloud/cloud-init.disabled" "cloud-init disabled"
+assert_contains "$OUT" "user-data network-config meta-data" "Imager's seed files removed"
 assert_contains "$OUT" "@/usr/local/lib/photo-frame/start.sh" "autostart line"
 assert_contains "$OUT" "raspi-config nonint do_wayland W1" "X11 selected"
 assert_contains "$OUT" "hostnamectl set-hostname photoframe" "hostname"
@@ -244,6 +269,65 @@ assert_eq "$?" 1 "plan refuses a full MBR table"
 FREE_UNALIGNED='  Start      End Sectors  Size
 9445377 16777215 7331839  3.5G'
 assert_eq "$(plan 1056768 "$DUMP_PI" "$FREE_UNALIGNED")" "9447424 7329792" "plan aligns to 1 MiB"
+
+# ---- 7b. root grow planner (pure function) -----------------------------------
+grow() { bash -c 'source "$1"; plan_root_grow "$2" "$3" "$4"' _ "$INSTALL" "$@" 2> /dev/null; }
+GiB=2097152
+# The real trixie card from the acceptance run: 58.2 GiB, root 4.9 GiB at 1056768, not expanded.
+FREE_TRIXIE='Unpartitioned space /dev/mmcblk0: 53.27 GiB, 57202524160 bytes, 111723680 sectors
+Units: sectors of 1 * 512 = 512 bytes
+Sector size (logical/physical): 512 bytes / 512 bytes
+
+    Start       End   Sectors  Size
+     2048      8191      6144    3M
+ 11419648 122142719 110723072 52.8G'
+assert_eq "$(grow 1056768 10362880 "$FREE_TRIXIE")" "$((16 * GiB))" "unexpanded 64 GB card: root grows to 16 GiB"
+# 16 GB card: 31116288 sectors; root may only grow so far that >= 2 GiB stays for /data
+FREE_16G='    Start      End  Sectors  Size
+ 11419648 31116287 19696640  9.4G'
+NEW16="$(grow 1056768 10362880 "$FREE_16G")"
+if [[ -n "$NEW16" && "$NEW16" -lt $((16 * GiB)) && $((NEW16 % 2048)) -eq 0 ]]; then ok; else bad "small card: root grows less than 16 GiB, 1 MiB aligned (got [$NEW16])"; fi
+DATA16=$(( (31116288 - (1056768 + NEW16)) / 2048 * 2048 ))
+if [[ "$DATA16" -ge $((2 * GiB)) ]]; then ok; else bad "small card: data partition would be < 2 GiB ($DATA16)"; fi
+# and the partition planner agrees there is room for /data afterwards
+DUMP_GROWN="label: dos
+sector-size: 512
+
+/dev/mmcblk0p1 : start=        8192, size=     1048576, type=c
+/dev/mmcblk0p2 : start=     1056768, size=  $NEW16, type=83"
+FREE_AFTER="    Start      End  Sectors  Size
+ $((1056768 + NEW16)) 31116287 $((31116288 - 1056768 - NEW16))  x"
+if plan 1056768 "$DUMP_GROWN" "$FREE_AFTER" > /dev/null; then ok; else bad "after growing root, plan_new_partition must still find >= 2 GiB"; fi
+grow 1056768 $((16 * GiB)) "$FREE_TRIXIE" > /dev/null
+assert_eq "$?" 1 "root already 16 GiB: no grow"
+grow 1056768 $((60 * GiB)) "" > /dev/null
+assert_eq "$?" 1 "expanded card (no free space): no grow"
+grow 1056768 10362880 "" > /dev/null
+assert_eq "$?" 1 "no free space at all: no grow"
+FREE_NOT_ADJACENT='    Start       End   Sectors  Size
+ 20000000 122142719 102142720 48.7G'
+grow 1056768 10362880 "$FREE_NOT_ADJACENT" > /dev/null
+assert_eq "$?" 1 "free space not right after root: no grow"
+FREE_TINY='    Start      End  Sectors  Size
+ 11419648 15000000  3580353  1.7G'
+grow 1056768 10362880 "$FREE_TINY" > /dev/null
+assert_eq "$?" 1 "too little space to grow and keep 2 GiB: no grow"
+REASON="$(bash -c 'source "$1"; plan_root_grow 1056768 10362880 "$2" 2>&1 >/dev/null' _ "$INSTALL" "$FREE_TINY")"
+assert_contains "$REASON" "2 GiB" "refusal says why"
+
+# ---- 7c. session detection and the LightDM drop-in ---------------------------
+LDM="$(sed "s/@XSESSION@/LXDE-pi-x/g" "$PI/templates/lightdm-50-photo-frame.conf")"
+assert_contains "$LDM" "autologin-session=LXDE-pi-x" "template renders the bookworm session"
+assert_eq "$(grep -c '@XSESSION@' "$PI/templates/lightdm-50-photo-frame.conf")" 2 "template has exactly two session placeholders"
+DET="$(bash -c 'source "$1"; detect_session; echo "$XSESSION $LXSESSION_NAME"' _ "$INSTALL")"
+if [[ -f /usr/share/xsessions/rpd-x.desktop || ! -f /usr/share/xsessions/LXDE-pi-x.desktop ]]; then
+  assert_eq "$DET" "rpd-x rpd-x" "default session is rpd-x"
+fi
+
+# ---- 7d. start.sh picks whichever Chromium is installed ------------------------
+START="$PI/../start.sh"
+assert_contains "$(cat "$START")" 'command -v chromium || command -v chromium-browser' "start.sh finds chromium or chromium-browser"
+assert_not_contains "$(grep -v '^#' "$START" | grep -v 'command -v')" "chromium-browser \\" "start.sh does not hard-code chromium-browser"
 
 # ---- 8. unit files ------------------------------------------------------------
 UNITS="$PI/units"

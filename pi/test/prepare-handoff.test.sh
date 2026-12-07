@@ -12,6 +12,9 @@ SCRIPT="$PI/prepare-handoff.sh"
 ROOT="$(mktemp -d)"
 [[ -n "$ROOT" && -d "$ROOT" ]] || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$ROOT"' EXIT
+# Never look at this machine's /etc/netplan or /boot/firmware.
+export FRAME_HANDOFF_NETPLAN_DIR="$ROOT/netplan" FRAME_HANDOFF_BOOT_DIR="$ROOT/bootfw"
+mkdir -p "$FRAME_HANDOFF_NETPLAN_DIR" "$FRAME_HANDOFF_BOOT_DIR"
 
 PASS=0
 FAIL=0
@@ -403,6 +406,31 @@ run_ph --yes --keep-photos
 if [[ "$RC" -ne 0 ]]; then ok; else bad "failed wifi deletion must fail the run"; fi
 assert_not_contains "$(calls)" "poweroff" "no poweroff when a wifi profile survived"
 printf '%s\n' "$make_stub_nmcli_orig" > "$BIN/nmcli"
+
+# ---- 6b. WiFi settings outside NetworkManager's profiles ----------------------------------------
+# netplan YAML (on the read-only root) or Imager's network-config would keep the
+# WiFi password after the handoff: refused before anything changes, unless --force.
+new_sandbox
+printf 'network: {}\n' > "$FRAME_HANDOFF_NETPLAN_DIR/90-NM-x.yaml"
+before="$(tree)"
+run_ph --yes --keep-photos --no-shutdown
+assert_eq "$RC" 1 "netplan YAML left: refused"
+assert_contains "$OUT" "90-NM-x.yaml" "names the netplan file"
+assert_contains "$OUT" "install.sh" "points at the installer"
+assert_eq "$(mutating_calls)" "" "netplan refusal ran no mutating commands"
+assert_eq "$(tree)" "$before" "netplan refusal changed nothing"
+run_ph --dry-run --keep-photos
+assert_eq "$RC" 0 "dry run only warns about netplan YAML"
+assert_contains "$OUT" "90-NM-x.yaml" "dry run names the netplan file"
+run_ph --yes --keep-photos --no-shutdown --force
+assert_eq "$RC" 0 "--force continues past netplan YAML"
+rm -f "$FRAME_HANDOFF_NETPLAN_DIR/90-NM-x.yaml"
+new_sandbox
+printf 'wifis: {}\n' > "$FRAME_HANDOFF_BOOT_DIR/network-config"
+run_ph --yes --keep-photos --no-shutdown
+assert_eq "$RC" 1 "Imager network-config left: refused"
+assert_contains "$OUT" "network-config" "names Imager's network-config"
+rm -f "$FRAME_HANDOFF_BOOT_DIR/network-config"
 
 # ---- 7. install.sh summary ---------------------------------------------------------------------
 INSTALL="$PI/install.sh"
