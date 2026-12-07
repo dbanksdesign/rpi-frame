@@ -5,8 +5,8 @@ export interface SetupState {
   phase: SetupPhase
   showOfflineBanner: boolean
   hotspot?: { ssid: string; password: string }
-  /** NO_WIFI, hotspot not up yet: seconds until it starts (0 = starting now). */
-  hotspotStartsInSec?: number
+  /** NO_WIFI with the hotspot down: what the frame is doing, and at most how many seconds until the hotspot is back. */
+  progress?: { step: 'starting' | 'retrying' | 'joining'; seconds: number; network?: string }
   lastError?: string
   addresses: { mdns: string; tailnet?: string; lan?: string; adminPort: 80 | 3000 }
 }

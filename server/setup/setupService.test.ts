@@ -132,15 +132,16 @@ describe('setupService', () => {
     await s.tick();
     const first = s.service.getState();
     expect(first.hotspot).toBeUndefined();
-    expect(first.hotspotStartsInSec).toBeGreaterThan(10);
-    expect(first.hotspotStartsInSec).toBeLessThanOrEqual(15);
+    expect(first.progress?.step).toBe('starting');
+    expect(first.progress!.seconds).toBeGreaterThan(10);
+    expect(first.progress!.seconds).toBeLessThanOrEqual(15);
     await s.advance(10_000);
-    expect(s.service.getState().hotspotStartsInSec).toBeLessThanOrEqual(5);
+    expect(s.service.getState().progress!.seconds).toBeLessThanOrEqual(5);
     expect(s.wifi.startHotspot).not.toHaveBeenCalled();
     await s.advance(6_000);
     expect(s.wifi.startHotspot).toHaveBeenCalledTimes(1);
     expect(s.service.getState().hotspot).toBeDefined();
-    expect(s.service.getState().hotspotStartsInSec).toBeUndefined();
+    expect(s.service.getState().progress).toBeUndefined();
     s.service.stop();
   });
 
@@ -162,6 +163,60 @@ describe('setupService', () => {
       { ssid: 'Cafe', signal: 40, secured: false },
     ]);
     expect(s.wifi.scan.mock.calls.length).toBe(scansBefore);
+    s.service.stop();
+  });
+
+  it('a rescan that sees nothing keeps the earlier list (Bugbot #4)', async () => {
+    const s = setup();
+    s.wifi.scan.mockResolvedValueOnce([{ ssid: 'Home', signal: 80, secured: true }] as never);
+    s.service.start();
+    await s.tick();
+    // A failed join restarts the hotspot; the radio has not seen anything yet.
+    s.wifi.scan.mockResolvedValue([{ ssid: 'PhotoFrame-Setup', signal: 99, secured: true }] as never);
+    s.f.connectError = new Error('Could not connect — check the password');
+    await s.service.submitWifi('Home', 'wrong', false);
+    expect(s.service.isHotspotUp()).toBe(true);
+    expect(await s.service.scanNetworks()).toEqual([{ ssid: 'Home', signal: 80, secured: true }]);
+    s.service.stop();
+  });
+
+  it('while joining the entered WiFi the screen says so, until the frame is seen online', async () => {
+    const s = setup();
+    s.service.start();
+    await s.tick();
+    let finish!: () => void;
+    s.wifi.connect.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    const job = s.service.submitWifi('Home WiFi', 'pw', false);
+    await vi.advanceTimersByTimeAsync(0);
+    const during = s.service.getState();
+    expect(during.hotspot).toBeUndefined();
+    expect(during.progress).toMatchObject({ step: 'joining', network: 'Home WiFi' });
+    expect(during.progress!.seconds).toBeGreaterThan(50);
+    finish();
+    await job;
+    expect(s.service.getState().progress?.step).toBe('joining'); // not "starting" while the poll catches up
+    s.f.wifiUp = true;
+    await s.tick();
+    expect(s.service.getState().phase).toBe('READY');
+    expect(s.service.getState().progress).toBeUndefined();
+    s.service.stop();
+  });
+
+  it('a new join attempt clears the previous error', async () => {
+    const s = setup();
+    s.service.start();
+    await s.tick();
+    s.f.connectError = new Error('Could not connect — check the password');
+    await s.service.submitWifi('Home', 'wrong', false);
+    expect(s.service.getState().lastError).toBeDefined();
+    let finish!: () => void;
+    s.wifi.connect.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    s.f.connectError = null;
+    const job = s.service.submitWifi('Home', 'right', false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.service.getState().lastError).toBeUndefined();
+    finish();
+    await job;
     s.service.stop();
   });
 
@@ -398,6 +453,20 @@ describe('setupService', () => {
       s.service.stop();
     });
 
+    it('if NetworkManager cannot say whether WiFi is saved, the short wait is not assumed (Bugbot #4)', async () => {
+      const s = setup({ grace: 60_000, savedGrace: 5 * 60_000 });
+      s.f.saved = true;
+      s.wifi.hasSavedNetwork.mockRejectedValueOnce(new Error('nmcli not ready'));
+      s.service.start();
+      await s.advance(20_000);
+      // Not the 15 s no-saved-WiFi wait; once nmcli answers, the saved-WiFi wait applies.
+      expect(s.wifi.startHotspot).not.toHaveBeenCalled();
+      await s.advance(60_000);
+      expect(s.wifi.startHotspot).not.toHaveBeenCalled();
+      expect(s.wifi.hasSavedNetwork.mock.calls.length).toBeGreaterThanOrEqual(2);
+      s.service.stop();
+    });
+
     it('without a saved network: hotspot after the startup grace, no retries', async () => {
       const s = setup({ grace: 60_000, noSavedGrace: 60_000 });
       s.f.photos = true;
@@ -428,6 +497,11 @@ describe('setupService', () => {
       expect(s.wifi.stopHotspot).toHaveBeenCalledTimes(1);
       expect(s.service.isHotspotUp()).toBe(false);
       expect(s.service.getState().hotspot).toBeUndefined();
+      // Bugbot #4: the screen explains the retry and when the setup network returns.
+      const during = s.service.getState().progress!;
+      expect(during.step).toBe('retrying');
+      expect(during.seconds).toBeGreaterThan(30);
+      expect(during.seconds).toBeLessThanOrEqual(45);
       expect(logSpy.mock.calls.filter((c) => String(c[0]).includes('[setup] retrying the saved WiFi'))).toHaveLength(1);
       s.f.wifiUp = true; // the router is back: NetworkManager autoconnects
       await s.advance(3_000);

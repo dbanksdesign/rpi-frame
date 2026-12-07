@@ -31,23 +31,49 @@ function ErrorBanner({ message }: { message?: string }) {
   )
 }
 
-// Before the setup WiFi exists (it takes a moment to start), show that the
-// frame is working on it rather than instructions that cannot be followed yet.
+const seconds = (n: number) => `${n} second${n === 1 ? '' : 's'}`
+
+/** What the frame is doing while its setup WiFi is down (state.progress). */
+function progressText(state: SetupState): { title: string; detail: string } {
+  const p = state.progress ?? { step: 'starting', seconds: 0 }
+  switch (p.step) {
+    case 'joining':
+      return {
+        title: p.network ? `Joining “${p.network}”…` : 'Joining your WiFi…',
+        detail:
+          'This screen shows the result. If it does not work, the setup network comes back' +
+          (p.seconds > 0 ? ` within about ${seconds(p.seconds)}.` : ' in a moment.'),
+      }
+    case 'retrying':
+      return {
+        title: 'Trying the saved WiFi network…',
+        detail:
+          'If it does not connect, the setup network comes back' +
+          (p.seconds > 0 ? ` in about ${seconds(p.seconds)}, with the same password.` : ' in a moment, with the same password.'),
+      }
+    default:
+      return {
+        title: 'Getting ready for setup…',
+        detail:
+          'The frame is starting its own WiFi network so you can set it up from your phone.' +
+          (p.seconds > 0 ? ` This takes about ${seconds(p.seconds)} more.` : ' Almost there.'),
+      }
+  }
+}
+
+// While the setup WiFi is down (first start, a retry of the saved WiFi, or
+// joining the network just entered), say what is happening rather than show
+// instructions that cannot be followed right now.
 function GettingReady({ state }: { state: SetupState }) {
-  const secs = state.hotspotStartsInSec ?? 0
+  const { title, detail } = progressText(state)
   return (
     <>
       <Title order={1} fz={56}>Welcome to your photo frame</Title>
       <ErrorBanner message={state.lastError} />
       <Stack gap={36} align="center" mt={40}>
         <Loader size={120} color="blue" type="oval" />
-        <Text fz={44} fw={700} ta="center">Getting ready for setup…</Text>
-        <Text fz={32} c="dimmed" ta="center" maw={1100}>
-          The frame is starting its own WiFi network so you can set it up from your phone.
-          {secs > 0
-            ? ` This takes about ${secs} more second${secs === 1 ? '' : 's'}.`
-            : ' Almost there.'}
-        </Text>
+        <Text fz={44} fw={700} ta="center">{title}</Text>
+        <Text fz={32} c="dimmed" ta="center" maw={1100}>{detail}</Text>
       </Stack>
     </>
   )
