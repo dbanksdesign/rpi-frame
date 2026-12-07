@@ -276,7 +276,7 @@ assert_eq "$(plan 1056768 "$DUMP_PI" "$FREE_UNALIGNED")" "9447424 7329792" "plan
 # ---- 7a. regexes do not depend on the locale ----------------------------------
 # Under en_GB.UTF-8 on the Pi (glibc), [ -~] in the key regex rejected a normal
 # key comment. Every script with letter ranges pins byte-order collation.
-for f in "$PI/install.sh" "$PI/prepare-handoff.sh" "$PI/updater/frame-update.sh" "$PI/units/tailscale-operator.sh"; do
+for f in "$PI/install.sh" "$PI/prepare-handoff.sh" "$PI/updater/frame-update.sh" "$PI/units/tailscale-operator.sh" "$PI/bootstrap.sh"; do
   if grep -qF 'export LC_COLLATE=C' "$f"; then ok; else bad "$(basename "$f") does not pin LC_COLLATE=C"; fi
 done
 for loc in en_GB.UTF-8 en_US.UTF-8; do

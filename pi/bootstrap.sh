@@ -30,6 +30,9 @@
 # Exit codes: 2 bad arguments; 10 download or verification failed (nothing
 #   installed); 1 any other failure; otherwise install.sh's exit code.
 set -euo pipefail
+# Character ranges in [[ =~ ]] and tr follow the locale's collation; under
+# e.g. en_GB.UTF-8 they are not ASCII ranges. Compare by byte value.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 REPO_SLUG="dbanksdesign/rpi-frame"
 # scripts/make-release.sh replaces this placeholder with the release's tag.
