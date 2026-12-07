@@ -313,9 +313,9 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
     console.log(`[setup] retrying the saved WiFi: hotspot off for up to ${Math.round(retryWaitMs / 1000)} s`);
     const deadline = now() + retryWaitMs;
     busy = { step: 'retrying', until: deadline };
+    let online = false;
     try {
       await stopHotspot(false);
-      let online = false;
       while (timer) {
         online = await wifi.isConnected().catch(() => false);
         if (online || now() >= deadline) break;
@@ -323,11 +323,13 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
       }
       if (online) {
         wifiDownSince = null;
-      } else if (timer && phase === 'NO_WIFI') {
-        await startHotspot();
+      } else {
+        busy = null;
+        if (timer && phase === 'NO_WIFI') await startHotspot();
       }
     } finally {
-      busy = null;
+      // Back online: keep showing "retrying" until the next poll sees it.
+      if (!online) busy = null;
     }
   }
 
@@ -399,7 +401,8 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
       });
       phase = result.phase;
       showOfflineBanner = result.showOfflineBanner;
-      if (busy?.step === 'joining' && (phase !== 'NO_WIFI' || now() > busy.until)) busy = null;
+      // A join or retry that worked: cleared once the frame is seen online.
+      if (busy && (phase !== 'NO_WIFI' || now() > busy.until)) busy = null;
 
       if (phase === 'NO_WIFI') {
         const inGrace = now() - startedAt < graceMs;

@@ -504,8 +504,12 @@ describe('setupService', () => {
       expect(during.seconds).toBeLessThanOrEqual(45);
       expect(logSpy.mock.calls.filter((c) => String(c[0]).includes('[setup] retrying the saved WiFi'))).toHaveLength(1);
       s.f.wifiUp = true; // the router is back: NetworkManager autoconnects
+      await s.tick();
+      // Bugbot #4 (low): never a "starting the setup network" flash after a retry that worked.
+      expect(s.service.getState().progress?.step).not.toBe('starting');
       await s.advance(3_000);
       expect(s.service.getState().phase).toBe('READY');
+      expect(s.service.getState().progress).toBeUndefined();
       expect(s.wifi.startHotspot).toHaveBeenCalledTimes(1);
       expect(s.service.isHotspotUp()).toBe(false);
       logSpy.mockRestore();
