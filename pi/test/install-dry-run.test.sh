@@ -347,6 +347,12 @@ START="$PI/../start.sh"
 assert_contains "$(cat "$START")" 'command -v chromium || command -v chromium-browser' "start.sh finds chromium or chromium-browser"
 assert_not_contains "$(grep -v '^#' "$START" | grep -v 'command -v')" "chromium-browser \\" "start.sh does not hard-code chromium-browser"
 
+# start.sh applies the saved screen rotation before Chromium starts (it opens at the right size).
+L_ROT="$(grep -n 'xrandr --output' "$START" | head -n 1 | cut -d: -f1)"
+L_CHR="$(grep -n '"$CHROMIUM"' "$START" | head -n 1 | cut -d: -f1)"
+if [[ -n "$L_ROT" && -n "$L_CHR" && "$L_ROT" -lt "$L_CHR" ]]; then ok; else bad "start.sh must rotate before launching Chromium"; fi
+assert_contains "$(cat "$START")" '/data}/data/display.json' "start.sh reads the rotation the server saves"
+
 # ---- 8. unit files ------------------------------------------------------------
 UNITS="$PI/units"
 SERVER_UNIT="$UNITS/photo-frame-server.service"

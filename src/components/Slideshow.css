@@ -38,6 +38,21 @@
   user-select: none;
 }
 
+/* A photo whose shape does not match the screen (slideFit.ts): shown whole,
+   over a dimmed, blurred copy of itself that fills the rest of the screen. */
+.slideshow-image img.fit-contain {
+  position: relative;
+  z-index: 1;
+  object-fit: contain;
+}
+
+.slideshow-image img.slideshow-backdrop {
+  position: absolute;
+  inset: 0;
+  filter: blur(40px) brightness(0.55);
+  transform: scale(1.15);
+}
+
 .slideshow-message {
   display: flex;
   flex-direction: column;

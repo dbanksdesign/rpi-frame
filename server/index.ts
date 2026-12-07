@@ -15,6 +15,7 @@ import { createSetupService } from './setup/setupService';
 import { createPortalMiddleware } from './setup/portal';
 import { createSetupRouter, createDisabledSetupRouter } from './routes/setup';
 import { createSystemRouter } from './routes/system';
+import { createDisplayRouter } from './routes/display';
 
 const app = express();
 const server = createServer(app);
@@ -65,6 +66,8 @@ if (process.env.FRAME_SETUP === 'off') {
 // router. They sit ahead of the global JSON parser because the update route has
 // its own parser and error handler (malformed bodies must not be logged).
 app.use('/api', createSystemRouter());
+// Screen rotation (own JSON parser too).
+app.use('/api', createDisplayRouter());
 
 // Global JSON parser goes after the setup and system routers, which have their own.
 app.use(express.json());

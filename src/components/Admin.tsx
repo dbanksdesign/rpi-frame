@@ -27,6 +27,7 @@ import {
 import { IconUpload, IconEye, IconEyeOff, IconTrash, IconPhoto, IconPlayerPlay, IconClock, IconFolder, IconFolderPlus } from '@tabler/icons-react'
 import { useWebSocket } from '../context/WebSocketContext'
 import UpdatePanel from './UpdatePanel'
+import ScreenOrientation from './ScreenOrientation'
 import './Admin.css'
 
 type TimeUnit = 'seconds' | 'minutes' | 'hours'
@@ -343,6 +344,10 @@ function Admin() {
               </Button>
             </Group>
           </Box>
+
+          <Divider />
+
+          <ScreenOrientation />
         </Stack>
       </Paper>
 
