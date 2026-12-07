@@ -86,6 +86,11 @@ also in RAM, everything is lost at the next power cut. The installer sets
   empty. `sudo nmcli connection delete acceptance-probe`. (If it lands in `/etc/netplan`, the
   setup page's WiFi and the Hotspot would not survive a reboot with the overlay on: stop and fix
   `migrate_netplan` first.)
+- [ ] Step 10 printed **no** "another sshd setting overrides PasswordAuthentication" warning.
+  `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'`
+  says `no` for all three (Imager leaves `50-cloud-init.conf` with `PasswordAuthentication yes`;
+  the installer's `00-photo-frame.conf` must sort before it). From the laptop,
+  `ssh -o PubkeyAuthentication=no pi@photoframe.local` is refused without a password prompt.
 - [ ] Step 12: `/etc/cloud/cloud-init.disabled` exists and
   `ls /boot/firmware/{user-data,network-config,meta-data}` finds none of them.
 - [ ] `cat /etc/rpi/swap.conf.d/photo-frame.conf` says `Mechanism=zram`. After the reboot in 1.3,
