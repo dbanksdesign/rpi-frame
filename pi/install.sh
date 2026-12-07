@@ -21,6 +21,10 @@
 #   10, 11, 12 are passed through from frame-update (download/verify failed,
 #   health check failed and rolled back, another update running).
 set -euo pipefail
+# Character ranges in [[ =~ ]] ([a-z], [ -~], [0-9a-f]) follow the locale's
+# collation, and under e.g. en_GB.UTF-8 they are not ASCII ranges, so valid
+# input is rejected. Compare by byte value whatever the user's locale.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 # ---- constants ---------------------------------------------------------------
 REPO_SLUG="dbanksdesign/rpi-frame"
