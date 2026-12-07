@@ -7,8 +7,9 @@
 #                   [--release-dir <dir> --tag vX.Y.Z] [--tag vX.Y.Z]
 #                   [--dry-run] [--writable]
 #
-# Run it as your normal (sudo-capable) user from a checkout of the repo; it
-# calls sudo itself. `sudo ./pi/install.sh` also works ($SUDO_USER is used).
+# Run it as your normal (sudo-capable) user from a checkout of the repo, or
+# through pi/bootstrap.sh, which fetches a verified installer bundle from a
+# release and runs this script from it; it calls sudo itself. `sudo ./pi/install.sh` also works ($SUDO_USER is used).
 # A root login without $SUDO_USER is refused: the owner key is installed for
 # the invoking user, and password SSH is only disabled once that user has a
 # key, so "the invoking user" must be a real login user.
@@ -551,12 +552,12 @@ step_preflight() {
     PATH="$SECURE_PATH:$PATH" command -v "$f" > /dev/null 2>&1 || die "$f is missing (needed to set up the data partition)"
   done
   for f in "$REPO/start.sh" "$HERE/updater/frame-update.sh" "$HERE/units/$SERVER_UNIT" "$HERE/units/tailscale-operator.sh"; do
-    [[ -f "$f" ]] || die "missing $f; run the installer from a complete checkout"
+    [[ -f "$f" ]] || die "missing $f; run the installer from a complete checkout or installer bundle"
   done
   if cmdline_has_overlay "$(cat /proc/cmdline)"; then
     OVERLAY_ACTIVE=1
     if [[ $WRITABLE -eq 0 ]]; then
-      die "the read-only overlay filesystem is active, so changes would be lost at reboot. Run './pi/install.sh --owner-key ~/owner.pub --writable ...', reboot, then re-run."
+      die "the read-only overlay filesystem is active, so changes would be lost at reboot. Run '$(qcmd "$HERE/install.sh") --owner-key ~/owner.pub --writable ...', reboot, then re-run."
     fi
     SKIP_TO_OVERLAY=1
     say "overlay filesystem is active: only step 14 (disable it) will run; reboot, then re-run."
@@ -1492,7 +1493,7 @@ summary() {
   printf '\nDone%s.\n' "$([[ $DRY -eq 1 ]] && echo ' (dry run: nothing was changed)')"
   say "Frame: $NAME   admin page: http://$NAME.local/ (or its Tailscale name)"
   say "SSH:   ssh $INSTALL_USER@$NAME.local (key only), also over Tailscale once shared"
-  say "When the frame is ready to give away, run: sudo ./pi/prepare-handoff.sh --clear-photos|--keep-photos"
+  say "When the frame is ready to give away, run: sudo $(qcmd "$HERE/prepare-handoff.sh") --clear-photos|--keep-photos"
   if [[ $DRY -eq 0 ]]; then
     say "Reboot now to start the kiosk: sudo reboot   (the installer never reboots by itself)"
   else
