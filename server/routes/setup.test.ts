@@ -58,8 +58,8 @@ describe('setup router', () => {
     expect(logged).not.toContain('    at ');
   });
 
-  it('outside setup (READY / NO_TAILSCALE, no hotspot) /wifi and /networks answer 409 and touch nothing', async () => {
-    for (const phase of ['READY', 'NO_TAILSCALE'] as const) {
+  it('outside setup (READY, no hotspot) /wifi and /networks answer 409 and touch nothing', async () => {
+    for (const phase of ['READY'] as const) {
       const service = fakeService({ phase });
       const base = await boot(createSetupRouter(service));
       const wifi = await fetch(`${base}/wifi`, { method: 'POST', headers: json, body: JSON.stringify({ ssid: 'Evil', password: 'pw123456' }) });

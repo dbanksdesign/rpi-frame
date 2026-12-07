@@ -217,12 +217,18 @@ Unplug it only after the green LED stops flashing.
 
 ## First boot (the brother)
 
-Plug it in. The screen shows "join WiFi `PhotoFrame-Setup`" with a QR code and password. On his
-phone the setup page opens, he picks his WiFi and the frame's screen says whether it worked.
-Next the screen shows a Tailscale login QR. He signs in with his account and shares the machine
-with the owner. Then the slideshow starts, and the admin page is at
-`http://<name>.local` (port 80; the app also still listens on 3000). The ready card also shows the frame's current LAN IP URL, and its QR encodes that, so it works on phones without mDNS. The owner can now reach it over Tailscale (`ssh <user>@<tailscale
-name>` with the owner key, and the admin page).
+Plug it in. For about 15 seconds the screen shows "Getting ready for setup…" with a spinner and
+a countdown, then "join WiFi `PhotoFrame-Setup`" with a QR code and password. On his phone the
+setup page opens; he picks his WiFi from the list of nearby networks (or types its name), can tick
+"Show password" to check a long password, and the frame's screen says whether it worked. Then the
+"You're all set" card shows the admin page address, `http://<name>.local` (port 80; the app also
+still listens on 3000), and the frame's current LAN IP URL; its QR encodes the LAN IP, so it works
+on phones without mDNS. After that the slideshow starts.
+
+Remote access is optional and not part of setup: on the admin page, **Remote Access → Connect to
+Tailscale** shows a sign-in link and QR. Once he has signed in and shared the machine with the
+owner (Tailscale admin console → Machines → this frame → Share), the owner can reach it over
+Tailscale (`ssh <user>@<tailscale name>` with the owner key, and the admin page).
 
 ## Publishing a release
 

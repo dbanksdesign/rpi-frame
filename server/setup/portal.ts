@@ -27,19 +27,25 @@ const PAGE = `<!doctype html>
   button { background: #3b82f6; border: 0; margin-top: 20px; }
   .check { display: flex; gap: 8px; align-items: center; }
   .check input { width: auto; }
+  .hint { color: #999; font-size: 14px; margin: 6px 0 0; }
   #done { display: none; }
+  #netbox { display: none; }
 </style>
 </head>
 <body>
 <main>
   <h1>Connect your frame to WiFi</h1>
   <form id="form">
-    <label for="net">Network</label>
-    <select id="net"></select>
-    <label for="ssid">Or type a network name</label>
-    <input id="ssid" autocapitalize="none" autocomplete="off" maxlength="32">
+    <div id="netbox">
+      <label for="net">Network</label>
+      <select id="net"></select>
+      <p class="hint">Not in the list? Type its name below.</p>
+    </div>
+    <label for="ssid" id="ssidlabel">Network name</label>
+    <input id="ssid" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="32">
     <label for="pw">Password</label>
-    <input id="pw" type="password" autocomplete="off" maxlength="63">
+    <input id="pw" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="63">
+    <label class="check"><input id="showpw" type="checkbox"> Show password</label>
     <label class="check"><input id="hidden" type="checkbox"> Hidden network</label>
     <button type="submit">Connect</button>
   </form>
@@ -49,13 +55,27 @@ const PAGE = `<!doctype html>
 (function () {
   var net = document.getElementById('net');
   var ssid = document.getElementById('ssid');
+  var pw = document.getElementById('pw');
+  // Long WiFi passwords are easy to mistype on a phone: let people check it.
+  document.getElementById('showpw').addEventListener('change', function (e) {
+    pw.type = e.target.checked ? 'text' : 'password';
+  });
+  // The list comes from a scan made before the setup network started. Show it
+  // only when it has something in it; the typed name always works.
   fetch('/networks').then(function (r) { return r.json(); }).then(function (list) {
+    if (!list || !list.length) return;
+    var first = document.createElement('option');
+    first.value = '';
+    first.textContent = 'Choose your WiFi…';
+    net.appendChild(first);
     list.forEach(function (n) {
       var o = document.createElement('option');
       o.value = n.ssid;
-      o.textContent = n.ssid + (n.secured ? ' (secured)' : '');
+      o.textContent = n.ssid + (n.secured ? '' : ' (open)');
       net.appendChild(o);
     });
+    document.getElementById('netbox').style.display = 'block';
+    document.getElementById('ssidlabel').textContent = 'Or type a network name';
   }).catch(function () {});
   document.getElementById('form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -64,7 +84,7 @@ const PAGE = `<!doctype html>
     fetch('/wifi', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ssid: name, password: document.getElementById('pw').value || null, hidden: document.getElementById('hidden').checked })
+      body: JSON.stringify({ ssid: name, password: pw.value || null, hidden: document.getElementById('hidden').checked })
     }).catch(function () {});
     document.getElementById('form').style.display = 'none';
     document.getElementById('done').style.display = 'block';

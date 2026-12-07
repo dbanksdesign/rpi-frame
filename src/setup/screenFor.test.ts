@@ -9,9 +9,6 @@ describe('screenFor', () => {
     expect(screenFor({ ...base, phase: 'NO_WIFI' }, false)).toBe('wifi-instructions')
     expect(screenFor({ ...base, phase: 'NO_WIFI' }, true)).toBe('wifi-instructions')
   })
-  it('NO_TAILSCALE -> tailscale-login', () => {
-    expect(screenFor({ ...base, phase: 'NO_TAILSCALE' }, false)).toBe('tailscale-login')
-  })
   it('READY and card not shown -> ready-card', () => {
     expect(screenFor(base, false)).toBe('ready-card')
   })

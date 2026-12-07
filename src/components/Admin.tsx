@@ -27,6 +27,7 @@ import {
 import { IconUpload, IconEye, IconEyeOff, IconTrash, IconPhoto, IconPlayerPlay, IconClock, IconFolder, IconFolderPlus } from '@tabler/icons-react'
 import { useWebSocket } from '../context/WebSocketContext'
 import UpdatePanel from './UpdatePanel'
+import RemoteAccess from './RemoteAccess'
 import ScreenOrientation from './ScreenOrientation'
 import './Admin.css'
 
@@ -397,6 +398,7 @@ function Admin() {
       </Paper>
 
       <UpdatePanel />
+      <RemoteAccess />
 
       <Group justify="space-between" mb="md">
         <Title order={3}>Photos</Title>
