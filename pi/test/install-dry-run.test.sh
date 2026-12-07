@@ -270,6 +270,21 @@ FREE_UNALIGNED='  Start      End Sectors  Size
 9445377 16777215 7331839  3.5G'
 assert_eq "$(plan 1056768 "$DUMP_PI" "$FREE_UNALIGNED")" "9447424 7329792" "plan aligns to 1 MiB"
 
+# ---- 7a. regexes do not depend on the locale ----------------------------------
+# Under en_GB.UTF-8 on the Pi (glibc), [ -~] in the key regex rejected a normal
+# key comment. Every script with letter ranges pins byte-order collation.
+for f in "$PI/install.sh" "$PI/prepare-handoff.sh" "$PI/updater/frame-update.sh" "$PI/units/tailscale-operator.sh"; do
+  if grep -qF 'export LC_COLLATE=C' "$f"; then ok; else bad "$(basename "$f") does not pin LC_COLLATE=C"; fi
+done
+for loc in en_GB.UTF-8 en_US.UTF-8; do
+  if locale -a 2> /dev/null | grep -qix "${loc/UTF-8/utf8}\|$loc"; then
+    R="$(env -u LC_ALL LANG="$loc" bash -c 'source "$1"; OWNER_KEY_ARG="$2"; load_owner_key && echo accepted' _ "$INSTALL" "$FIX/owner.pub" 2>&1)"
+    assert_eq "$R" "accepted" "owner key with a comment accepted under $loc"
+    R="$(env -u LC_ALL LANG="$loc" bash -c 'source "$1"; [[ PhotoFrame =~ $NAME_RE ]] && echo accepted || echo refused' _ "$INSTALL")"
+    assert_eq "$R" "refused" "uppercase hostname refused under $loc"
+  fi
+done
+
 # ---- 7b. root grow planner (pure function) -----------------------------------
 grow() { bash -c 'source "$1"; plan_root_grow "$2" "$3" "$4"' _ "$INSTALL" "$@" 2> /dev/null; }
 GiB=2097152

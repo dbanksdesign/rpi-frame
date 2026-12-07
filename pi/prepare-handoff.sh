@@ -41,6 +41,10 @@
 # Exit codes: 0 ok; 1 aborted or a step failed (no shutdown); 2 bad arguments;
 #   3 does not look like an installer-built frame (use --force); 4 not root.
 set -euo pipefail
+# Character ranges in [[ =~ ]] ([a-z], [ -~], [0-9a-f]) follow the locale's
+# collation, and under e.g. en_GB.UTF-8 they are not ASCII ranges, so valid
+# input is rejected. Compare by byte value whatever the user's locale.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 TOTAL_STEPS=7
 SERVER_UNIT="photo-frame-server.service"

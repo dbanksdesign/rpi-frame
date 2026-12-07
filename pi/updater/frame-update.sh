@@ -6,6 +6,10 @@
 # Exit codes: 0 ok, 2 usage/invalid tag, 10 download/verify/unpack failure,
 #             11 health check failed (rolled back), 12 already running.
 set -euo pipefail
+# Character ranges in [[ =~ ]] ([a-z], [ -~], [0-9a-f]) follow the locale's
+# collation, and under e.g. en_GB.UTF-8 they are not ASCII ranges, so valid
+# input is rejected. Compare by byte value whatever the user's locale.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 # ---- 1. validate the tag before touching anything ---------------------------
 if [[ $# -ne 1 ]] || ! [[ "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
