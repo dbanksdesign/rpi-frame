@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { useWebSocket } from '../context/WebSocketContext'
+import { slideFit } from './slideFit'
 import './Slideshow.css'
+
+const screenAspect = () => window.innerWidth / window.innerHeight
 
 interface SlideshowProps {
   onShowNav?: () => void
@@ -9,7 +12,17 @@ interface SlideshowProps {
 function Slideshow({ onShowNav }: SlideshowProps) {
   const { activeImages, slideshowState, connected, setCurrentImage } = useWebSocket()
   const [currentIndex, setCurrentIndex] = useState(0)
-  
+  // Screen shape (changes when the frame is rotated) and each photo's shape,
+  // learned when it loads, decide between filling the screen and showing it whole.
+  const [screenRatio, setScreenRatio] = useState(screenAspect)
+  const [imageRatios, setImageRatios] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    const onResize = () => setScreenRatio(screenAspect())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
   // Track the last image ID we synced from server to avoid re-sending
   const lastServerImageIdRef = useRef<string | null>(null)
 
@@ -139,16 +152,32 @@ function Slideshow({ onShowNav }: SlideshowProps) {
 
   return (
     <div className="slideshow-container">
-      {activeImages.map((image, index) =>
-        visibleIndexes.has(index) ? (
+      {activeImages.map((image, index) => {
+        if (!visibleIndexes.has(index)) return null
+        const fit = slideFit(imageRatios[image.id] ?? 0, screenRatio)
+        return (
           <div
             key={image.id}
             className={`slideshow-image ${index === safeIndex ? 'active' : ''}`}
           >
-            <img src={image.path} alt={image.originalName} />
+            <img
+              className={fit === 'contain' ? 'fit-contain' : undefined}
+              src={image.path}
+              alt={image.originalName}
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+                if (w > 0 && h > 0 && imageRatios[image.id] !== w / h) {
+                  setImageRatios((prev) => ({ ...prev, [image.id]: w / h }))
+                }
+              }}
+            />
+            {/* After the photo, so the photo's element is never re-created when the fit changes. */}
+            {fit === 'contain' && (
+              <img className="slideshow-backdrop" src={image.path} alt="" aria-hidden="true" />
+            )}
           </div>
-        ) : null
-      )}
+        )
+      })}
     </div>
   )
 }

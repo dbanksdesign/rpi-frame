@@ -207,6 +207,17 @@ come back here after it).
   says "Monitor is On". Reload the admin page: the button colour still matches. A 500 / alert here means the server
   cannot read the X cookie: check `ProtectHome=read-only` and `XAUTHORITY` in
   `pi/units/photo-frame-server.service` and that `/home/frame/.Xauthority` exists.
+- [ ] **Screen orientation**: on the admin page, Slideshow Settings → Screen Orientation →
+  "Portrait". Within a couple of seconds the LCD turns and Chromium fills the tall screen (no
+  black band, nothing cut off at the edge, no orange message under the control). If the picture is
+  upside down, "Portrait (turned the other way)" fixes it. `cat /data/data/display.json` shows the
+  choice. `sudo reboot`: the frame comes back in the same orientation (start.sh applies it before
+  Chromium starts). Back to "Landscape" restores it. If Chromium keeps its old size after a live
+  change, note it: the fallback is restarting Chromium after `xrandr` (server/routes/display.ts).
+- [ ] **Photo fit**: with a landscape and a portrait photo in the slideshow, on a landscape screen
+  the landscape photo fills the screen and the portrait one is shown whole over a blurred copy
+  of itself (no black bars). Turn the screen to portrait: now the portrait photo fills it and
+  the landscape one is shown whole. Crossfades stay smooth (watch for stutter from the blur).
 - [ ] Open the admin page from a phone (`http://photoframe.local`) and upload a **large** JPEG
   (more than 3000 px wide). It appears and shows on the frame.
 - [ ] `identify -format '%wx%h\n' /data/uploads/<newest file>` (or `file`) reports at most 1920 px
