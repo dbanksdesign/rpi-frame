@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Alert, Box, Stack, Text, Title } from '@mantine/core'
+import { Alert, Box, Loader, Stack, Text, Title } from '@mantine/core'
 import { QRCodeSVG } from 'qrcode.react'
 import type { SetupState } from '../setup/types'
 import type { Screen } from '../setup/screenFor'
@@ -31,8 +31,57 @@ function ErrorBanner({ message }: { message?: string }) {
   )
 }
 
+const seconds = (n: number) => `${n} second${n === 1 ? '' : 's'}`
+
+/** What the frame is doing while its setup WiFi is down (state.progress). */
+function progressText(state: SetupState): { title: string; detail: string } {
+  const p = state.progress ?? { step: 'starting', seconds: 0 }
+  switch (p.step) {
+    case 'joining':
+      return {
+        title: p.network ? `Joining “${p.network}”…` : 'Joining your WiFi…',
+        detail:
+          'This screen shows the result. If it does not work, the setup network comes back' +
+          (p.seconds > 0 ? ` within about ${seconds(p.seconds)}.` : ' in a moment.'),
+      }
+    case 'retrying':
+      return {
+        title: 'Trying the saved WiFi network…',
+        detail:
+          'If it does not connect, the setup network comes back' +
+          (p.seconds > 0 ? ` in about ${seconds(p.seconds)}, with the same password.` : ' in a moment, with the same password.'),
+      }
+    default:
+      return {
+        title: 'Getting ready for setup…',
+        detail:
+          'The frame is starting its own WiFi network so you can set it up from your phone.' +
+          (p.seconds > 0 ? ` This takes about ${seconds(p.seconds)} more.` : ' Almost there.'),
+      }
+  }
+}
+
+// While the setup WiFi is down (first start, a retry of the saved WiFi, or
+// joining the network just entered), say what is happening rather than show
+// instructions that cannot be followed right now.
+function GettingReady({ state }: { state: SetupState }) {
+  const { title, detail } = progressText(state)
+  return (
+    <>
+      <Title order={1} fz={56}>Welcome to your photo frame</Title>
+      <ErrorBanner message={state.lastError} />
+      <Stack gap={36} align="center" mt={40}>
+        <Loader size={120} color="blue" type="oval" />
+        <Text fz={44} fw={700} ta="center">{title}</Text>
+        <Text fz={32} c="dimmed" ta="center" maw={1100}>{detail}</Text>
+      </Stack>
+    </>
+  )
+}
+
 function WifiInstructions({ state }: { state: SetupState }) {
   const { hotspot } = state
+  if (!hotspot) return <GettingReady state={state} />
   return (
     <>
       <Title order={1} fz={56}>Welcome to your photo frame</Title>
@@ -40,41 +89,15 @@ function WifiInstructions({ state }: { state: SetupState }) {
       <div style={{ display: 'flex', gap: 48, alignItems: 'center', flexWrap: 'wrap' }}>
         <Stack gap="lg" style={{ flex: 1, minWidth: 360 }}>
           <Text fz={32}>1. On your phone, join the WiFi network</Text>
-          {hotspot ? (
-            <Stack gap="xs" pl="lg">
-              <Text fz={44} fw={700}>{hotspot.ssid}</Text>
-              <Text fz={44} fw={700} ff="monospace">{hotspot.password}</Text>
-            </Stack>
-          ) : (
-            <Text fz={44} fw={700} pl="lg">Getting ready…</Text>
-          )}
+          <Stack gap="xs" pl="lg">
+            <Text fz={44} fw={700}>{hotspot.ssid}</Text>
+            <Text fz={44} fw={700} ff="monospace">{hotspot.password}</Text>
+          </Stack>
           <Text fz={32}>2. A setup page opens automatically (or open http://10.42.0.1)</Text>
           <Text fz={32}>3. Pick your home WiFi and enter its password</Text>
         </Stack>
-        {hotspot && <Qr value={wifiQrPayload(hotspot.ssid, hotspot.password)} />}
+        <Qr value={wifiQrPayload(hotspot.ssid, hotspot.password)} />
       </div>
-    </>
-  )
-}
-
-function TailscaleLogin({ state }: { state: SetupState }) {
-  const url = state.tailscaleLoginUrl
-  return (
-    <>
-      <Title order={1} fz={56}>Connect your frame to Tailscale</Title>
-      <ErrorBanner message={state.lastError} />
-      {url ? (
-        <Stack gap="lg" align="center">
-          <Text fz={32}>Scan this code with your phone and sign in to Tailscale</Text>
-          <Qr value={url} />
-          <Text fz={24} ff="monospace" style={{ wordBreak: 'break-all' }}>{url}</Text>
-        </Stack>
-      ) : (
-        <Text fz={40}>Getting a sign-in link…</Text>
-      )}
-      <Text fz={28} c="dimmed">
-        Afterwards, share this frame with the person who set it up: Tailscale admin console → Machines → this frame → Share.
-      </Text>
     </>
   )
 }
@@ -105,6 +128,7 @@ function ReadyCard({ state, onDismiss }: { state: SetupState; onDismiss: () => v
           {lanUrl && <Text fz={36} ff="monospace">{lanUrl}</Text>}
           {tailnetUrl && <Text fz={36} ff="monospace">{tailnetUrl}</Text>}
           <Text fz={32}>Add photos from your phone: open this address while on the same WiFi.</Text>
+          <Text fz={26} c="dimmed">Optional: you can turn on remote access there too (Remote Access).</Text>
         </Stack>
         {qrUrl && <Qr value={qrUrl} />}
       </div>
@@ -126,7 +150,6 @@ export default function Setup({ state, screen, onDismiss }: SetupProps) {
     >
       <Stack gap={40}>
         {screen === 'wifi-instructions' && <WifiInstructions state={state} />}
-        {screen === 'tailscale-login' && <TailscaleLogin state={state} />}
         {screen === 'ready-card' && <ReadyCard state={state} onDismiss={onDismiss} />}
       </Stack>
     </Box>

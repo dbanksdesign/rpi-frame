@@ -240,20 +240,22 @@ come back here after it).
 
 ## 3. Tailscale and remote access
 
-- [ ] Starting state: WiFi from Imager is up, Tailscale not logged in. After boot the LCD shows
-  "Connect your frame to Tailscale" with a QR code and a URL. (To redo it
-  later: `sudo tailscale logout`, then `sudo systemctl restart photo-frame-server` or reboot. The
-  screen only appears when the server starts not-yet-ready; after the ready card, a logout alone
-  changes nothing on screen.)
+Tailscale is optional: setup never waits for it. It is connected from the admin page.
+
+- [ ] Starting state: WiFi is up, Tailscale not logged in. After boot the frame goes straight to
+  the slideshow (or the "You're all set" card); there is **no** Tailscale screen. On the admin
+  page, **Remote Access** says it is optional and shows "Connect to Tailscale". (To redo it later:
+  `sudo tailscale logout`; the panel shows the button again after a page reload.)
 - [ ] Operator survives a logout (SPARE PI ONLY): `sudo tailscale logout`, then
   `sudo systemctl restart photo-frame-server`. `tailscale debug prefs | grep -i operator` still
   shows `frame` (verify the key name), `journalctl -u photo-frame-server -b | grep tailscale-operator`
-  shows "operator is frame" (the unit's `ExecStartPre` helper re-sets it on every start), and the
-  login QR appears on the LCD again within about 30 s.
-- [ ] Scan the QR with a phone and sign in to the **brother** tailnet. The screen then shows the
-  "You're all set" card (its contents are checked in section 4), and after 60 s (or a tap) the slideshow.
-- [ ] The text "Afterwards, share this frame with the person who set it up: Tailscale admin
-  console → Machines → this frame → Share." is visible on the Tailscale screen.
+  shows "operator is frame" (the unit's `ExecStartPre` helper re-sets it on every start), and
+  **Connect to Tailscale** on the admin page shows a sign-in link and QR within about 15 s.
+- [ ] Open the link (or scan the QR with another device) and sign in to the **brother** tailnet.
+  Within a few seconds the panel says "Connected to Tailscale" with the frame's Tailscale name
+  and address, without a page reload. The slideshow on the LCD was never interrupted.
+- [ ] The panel's text "Afterwards, share the frame: Tailscale admin console → Machines → this
+  frame → Share." is visible while waiting for the sign-in.
 - [ ] In the **brother's** admin console (`https://login.tailscale.com/admin/machines`) share the
   machine with the owner's account. The owner accepts the invite in the owner tailnet.
 - [ ] From the owner's laptop: `tailscale status` lists the shared machine. `ssh <user>@<tailscale name>`
@@ -266,7 +268,8 @@ come back here after it).
   fallback: invite the owner as a user of the brother's tailnet, or add an ACL granting the owner
   access to the frame's ports 22 and 80. Record it in section 12.
 
-> **If this fails:** the login URL never appears: `journalctl -u photo-frame-server -b | grep -i tailscale`,
+> **If this fails:** the sign-in link never appears (the panel shows a red "Could not get a
+> Tailscale sign-in link"): `journalctl -u photo-frame-server -b | grep -i remote-access`,
 > `server/setup/tailscale.ts` (`tailscale up` is run as `frame`),
 > `tailscale set --operator=frame` (installer step 4, and `/usr/local/lib/photo-frame/tailscale-operator.sh`
 > from `pi/units/tailscale-operator.sh`, run by the unit's `ExecStartPre`), `pi/units/photo-frame-server.service`.
@@ -281,14 +284,17 @@ type the commands; unplug the cable before the restart), note the saved WiFi's n
 `sudo nmcli connection delete "<that name>"` **and** `sudo systemctl restart photo-frame-server`
 (or reboot). Deleting the profile alone is not enough: a frame that is already running with photos
 stays on the slideshow with the "No WiFi" label for 30 minutes. After the restart the setup phase
-starts at "no WiFi" and the hotspot appears about 60 seconds later. (That needs **no** other saved
+starts at "no WiFi" and the hotspot appears about 15 seconds later. (That needs **no** other saved
 WiFi profile: with one left, a frame with photos stays on the slideshow for 30 minutes, and one
 without photos waits 5 minutes and then drops the hotspot every 5 minutes to retry it; see
 section 6. With the Ethernet cable still in, no setup screen appears at all: a cable counts as
 online.)
 
-- [ ] The LCD shows "Welcome to your photo frame", the network `PhotoFrame-Setup`, a password
-  and a QR code, and "A setup page opens automatically (or open http://10.42.0.1)".
+- [ ] Before the hotspot is up, the LCD shows "Getting ready for setup…" with a spinning
+  indicator and "This takes about N more seconds", counting down (it updates every few seconds).
+  It never looks frozen. Then it shows "Welcome to your photo frame", the network
+  `PhotoFrame-Setup`, a password and a QR code, and "A setup page opens automatically (or open
+  http://10.42.0.1)".
 - [ ] `sudo -u frame nmcli device wifi list` and `sudo -u frame nmcli device wifi rescan` work
   without a password prompt (polkit rule `pi/polkit/50-photo-frame-networkmanager.rules`).
 - [ ] **iPhone:** scan the QR (or join manually with the on-screen password). The captive-portal
@@ -298,26 +304,30 @@ online.)
   whether it popped up by itself.
 - [ ] The password shown on the LCD is accepted at the first try (the hotspot is WPA2). If the
   phone says the network is open, note it.
-- [ ] The network list contains the home WiFi. The password field and the "Hidden network" box work.
+- [ ] The network list starts with "Choose your WiFi…" and contains the nearby networks seen just
+  before the hotspot started (the home WiFi among them), **not** `PhotoFrame-Setup`. Picking one
+  and typing a password works; so does typing a name in "Or type a network name".
+- [ ] "Show password" shows the typed password in plain text and hides it again when unticked;
+  the phone does not auto-capitalise or autocorrect it. The "Hidden network" box works.
 - [ ] **Wrong password:** pick the home network, type a wrong password, Connect. The phone page
   says "Reconnect your phone to your home WiFi — the frame's screen will tell you if it worked."
   Within about a minute the **frame's screen** shows a red "Something went wrong" banner and the
   `PhotoFrame-Setup` hotspot is back. The previously saved profile (if any) is still listed by
   `nmcli connection show`.
-- [ ] **Right password:** submit it. The frame's screen moves on (to the Tailscale screen, or the
-  "You're all set" card if Tailscale is logged in). No password appears in
+- [ ] **Right password:** submit it. The frame's screen moves on to the "You're all set" card
+  (there is no Tailscale step). No password appears in
   `journalctl -u photo-frame-server -b`.
 - [ ] **Hidden SSID:** hide the SSID in the router (or use a second hidden network), submit it
   with the "Hidden network" box ticked. It joins. Unhide the SSID afterwards.
 - [ ] **Ethernet fallback:** re-trigger the setup screen (above), and while the hotspot is up plug
-  in an Ethernet cable to the router. Within a few seconds the setup screen moves on (Tailscale
-  screen, or the slideshow if Tailscale is logged in), `nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device`
+  in an Ethernet cable to the router. Within a few seconds the setup screen moves on (the
+  "You're all set" card), `nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device`
   no longer shows `Hotspot` connected, and from a laptop on the LAN
   `curl -s http://photoframe.local/api/setup/state` contains no `"hotspot"` / password. Reboot
   with the cable in and no WiFi profile: the hotspot never starts.
 - [ ] Ready card (`You're all set`): shows `http://photoframe.local`, `http://<LAN IP>` and, if
-  Tailscale is up, `http://<tailnet name>`. The QR opens the **LAN IP** page. Tapping the card
-  or waiting 60 s goes to the slideshow.
+  Tailscale is up, `http://<tailnet name>`, plus a line saying remote access is optional. The QR
+  opens the **LAN IP** page. Tapping the card or waiting 60 s goes to the slideshow.
 
 > **If this fails:** `journalctl -u photo-frame-server -b`, `journalctl -b -u NetworkManager`,
 > `server/setup/nmcli.ts`, `server/setup/setupService.ts`, polkit: `journalctl -b | grep -i polkit`.
@@ -525,11 +535,11 @@ moment the person hesitated or asked a question.
 - [ ] Plug in. The setup screen appears in about ______ s.
 - [ ] Join `PhotoFrame-Setup` by scanning the QR; the setup page opens by itself.
 - [ ] Choose home WiFi, enter password, Connect. The frame's screen reacts.
-- [ ] Scan the Tailscale QR with his phone and sign in.
-- [ ] Share the frame with the owner (admin console → Machines → this frame → Share). Note how
-  long this took and what was unclear.
 - [ ] The "You're all set" card appears. Open `photoframe.local` on his phone (or scan the QR).
 - [ ] Upload photos; they show on the frame.
+- [ ] Optional, after the frame is running: admin page → Remote Access → Connect to Tailscale,
+  sign in, then share the frame with the owner (admin console → Machines → this frame → Share).
+  Note how long this took and what was unclear.
 - [ ] Press **Update** when a newer release exists.
 - [ ] Total time: ______ minutes. Confusing moments: ____________________________
 
@@ -566,9 +576,9 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   slideshow (empty or with the kept photos) comes up.
 - [ ] **Tailscale login after the handoff** (this is where the operator setting matters): boot the
   handed-off frame on a **different** WiFi than the one used before (a phone hotspot works), join
-  it through the setup page, and confirm the "Connect your frame to Tailscale" QR code **actually
-  appears** (not stuck on "Getting a sign-in link…" or "Could not get a Tailscale login link
-  yet") and that signing in with it works and reaches the "You're all set" card. The log of the
+  it through the setup page, then on the admin page press **Remote Access → Connect to
+  Tailscale** and confirm the sign-in link and QR **actually appear** (no red "Could not get a
+  Tailscale sign-in link") and that signing in with it works ("Connected to Tailscale"). The log of the
   handoff (`/run/prepare-handoff.log`, before the power-off) contains the `tailscale set
   --operator=frame` or `tailscale-operator.sh` line in step 5.
 

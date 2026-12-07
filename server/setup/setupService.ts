@@ -4,17 +4,21 @@ import { pickLanAddress } from './lanAddress';
 import type { WifiManager, WifiNetwork } from './nmcli';
 import type { TailscaleClient } from './tailscale';
 import { nextPhase } from './stateMachine';
-import type { SetupPhase, SetupState } from './types';
+import type { SetupPhase, SetupProgress, SetupState } from './types';
 
 export const HOTSPOT_SSID = 'PhotoFrame-Setup';
 const DEFAULT_MDNS_HOST = 'photoframe';
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 const PASSWORD_LENGTH = 10;
-const TAILSCALE_RETRY_MS = 15_000;
 const DEFAULT_GRACE_MS = 60_000;
+// No saved WiFi (a new or handed-off frame): nothing to wait for except an
+// Ethernet cable getting an address, so the hotspot starts much sooner.
+const DEFAULT_NO_SAVED_NETWORK_GRACE_MS = 15_000;
 const DEFAULT_SAVED_NETWORK_GRACE_MS = 5 * 60_000;
 const DEFAULT_RETRY_EVERY_MS = 5 * 60_000;
 const DEFAULT_RETRY_WAIT_MS = 45_000;
+// nmcli's connect timeout (nmcli.ts) plus a little: shown as "joining" progress.
+const JOIN_MAX_MS = 65_000;
 
 export interface SetupService {
   start(): void;
@@ -44,6 +48,8 @@ export interface SetupServiceDeps {
   startupGraceMs?: number;
   /** Startup grace when a saved WiFi profile exists but there are no photos (default 5 min). */
   savedNetworkGraceMs?: number;
+  /** Startup grace when no WiFi profile is saved (default 15 s; never more than startupGraceMs). */
+  noSavedNetworkGraceMs?: number;
   /**
    * While the hotspot is up and a saved WiFi exists, drop it this often to let NetworkManager retry
    * (default 5 min). A retry also waits until the last setup-page activity is this old.
@@ -87,6 +93,7 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
   const hasInternet = deps.hasInternet ?? defaultHasInternet;
   let graceMs = deps.startupGraceMs ?? DEFAULT_GRACE_MS;
   const savedNetworkGraceMs = deps.savedNetworkGraceMs ?? DEFAULT_SAVED_NETWORK_GRACE_MS;
+  const noSavedNetworkGraceMs = deps.noSavedNetworkGraceMs ?? DEFAULT_NO_SAVED_NETWORK_GRACE_MS;
   const retryEveryMs = deps.retryEveryMs ?? DEFAULT_RETRY_EVERY_MS;
   const retryWaitMs = deps.retryWaitMs ?? DEFAULT_RETRY_WAIT_MS;
 
@@ -116,9 +123,12 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
   let pendingSubmits = 0;
   let submitChain: Promise<void> = Promise.resolve();
 
-  let tailscaleUrl: string | undefined;
-  let tailscaleInFlight = false;
-  let tailscaleLastAttempt = -Infinity;
+  // Networks seen by the last scan made while the hotspot was down. With the
+  // hotspot up, the WiFi radio is busy being the access point and a scan finds
+  // only the hotspot itself, so the setup page gets this list instead.
+  let lastScan: WifiNetwork[] = [];
+  // While the hotspot is deliberately down mid-session (retry, joining a network).
+  let busy: { step: 'retrying' | 'joining'; until: number; network?: string } | null = null;
 
   const service: SetupService = {
     start() {
@@ -156,16 +166,14 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
         },
       };
       if (hotspotUp && sessionPassword) state.hotspot = { ssid: HOTSPOT_SSID, password: sessionPassword };
-      if (tailscaleUrl) state.tailscaleLoginUrl = tailscaleUrl;
+      else if (phase === 'NO_WIFI') state.progress = progress();
       if (lastError) state.lastError = lastError;
       return state;
     },
 
-    scanNetworks() {
-      return wifi.scan().catch((err) => {
-        logFailure('wifi.scan', err);
-        return [];
-      });
+    async scanNetworks() {
+      if (!hotspotUp) await refreshScan();
+      return lastScan;
     },
 
     submitWifi(ssid, password, hidden) {
@@ -186,16 +194,33 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
   };
 
   async function doSubmit(ssid: string, password: string | null, hidden?: boolean) {
-    await stopHotspot(false);
+    busy = { step: 'joining', until: now() + JOIN_MAX_MS, network: ssid };
+    lastError = undefined; // a new attempt: the previous attempt's error no longer applies
+    let joined = false;
     try {
-      await wifi.connect(ssid, password, hidden);
-      lastError = undefined;
-    } catch (err) {
-      logFailure('wifi.connect', err);
-      lastError = err instanceof Error ? err.message : 'Could not join that WiFi network';
-      // Same password so the screen stays valid; saved networks are untouched.
-      await startHotspot();
+      await stopHotspot(false);
+      try {
+        await wifi.connect(ssid, password, hidden);
+        lastError = undefined;
+        joined = true;
+      } catch (err) {
+        logFailure('wifi.connect', err);
+        lastError = err instanceof Error ? err.message : 'Could not join that WiFi network';
+        // Same password so the screen stays valid; saved networks are untouched.
+        await startHotspot();
+      }
+    } finally {
+      // Joined: keep showing "joining" until the next poll sees the frame online.
+      if (!joined) busy = null;
     }
+  }
+
+  function progress(): SetupProgress {
+    const secondsUntil = (t: number) => Math.max(0, Math.ceil((t - now()) / 1000));
+    if (busy) {
+      return { step: busy.step, seconds: secondsUntil(busy.until), ...(busy.network ? { network: busy.network } : {}) };
+    }
+    return { step: 'starting', seconds: secondsUntil(startedAt + graceMs) };
   }
 
   function logFailure(what: string, err: unknown) {
@@ -219,7 +244,24 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
     }
   }
 
+  /**
+   * Scans (only meaningful while the hotspot is down) and keeps the result,
+   * minus the hotspot. An empty result does not replace an earlier list: right
+   * after the radio leaves access-point mode it often has not seen the other
+   * networks yet.
+   */
+  async function refreshScan() {
+    try {
+      const seen = (await wifi.scan()).filter((n) => n.ssid !== HOTSPOT_SSID);
+      if (seen.length > 0) lastScan = seen;
+    } catch (err) {
+      logFailure('wifi.scan', err);
+    }
+  }
+
   async function startHotspot() {
+    // Last chance to see the nearby networks before the radio becomes the access point.
+    if (!hotspotUp) await refreshScan();
     if (!sessionPassword) {
       // A new hotspot session: activity from an earlier one must not hold back its retries.
       sessionPassword = generatePassword();
@@ -248,32 +290,11 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
     }
   }
 
-  function maybeStartTailscaleLogin() {
-    if (tailscaleUrl || tailscaleInFlight) return;
-    if (now() - tailscaleLastAttempt < TAILSCALE_RETRY_MS) return;
-    tailscaleInFlight = true;
-    tailscaleLastAttempt = now();
-    tailscale
-      .startLogin()
-      .then((url) => {
-        if (phase === 'NO_TAILSCALE') {
-          tailscaleUrl = url;
-          lastError = undefined;
-        }
-      })
-      .catch((err) => {
-        logFailure('tailscale.startLogin', err);
-        lastError = 'Could not get a Tailscale login link yet';
-      })
-      .finally(() => {
-        tailscaleInFlight = false;
-      });
-  }
-
-  async function savedNetwork(): Promise<boolean> {
+  /** Whether a WiFi profile is saved; null when NetworkManager could not be asked. */
+  async function savedNetwork(): Promise<boolean | null> {
     return wifi.hasSavedNetwork().catch((err) => {
       logFailure('wifi.hasSavedNetwork', err);
-      return false;
+      return null;
     });
   }
 
@@ -287,21 +308,28 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
    */
   async function retrySavedNetwork() {
     if (pendingSubmits > 0 || !timer || setupPageInUse()) return;
-    if (!(await savedNetwork())) return;
+    if ((await savedNetwork()) !== true) return;
     if (pendingSubmits > 0 || !timer || setupPageInUse()) return;
     console.log(`[setup] retrying the saved WiFi: hotspot off for up to ${Math.round(retryWaitMs / 1000)} s`);
-    await stopHotspot(false);
     const deadline = now() + retryWaitMs;
+    busy = { step: 'retrying', until: deadline };
     let online = false;
-    while (timer) {
-      online = await wifi.isConnected().catch(() => false);
-      if (online || now() >= deadline) break;
-      await sleep(Math.min(pollMs, Math.max(0, deadline - now())));
-    }
-    if (online) {
-      wifiDownSince = null;
-    } else if (timer && phase === 'NO_WIFI') {
-      await startHotspot();
+    try {
+      await stopHotspot(false);
+      while (timer) {
+        online = await wifi.isConnected().catch(() => false);
+        if (online || now() >= deadline) break;
+        await sleep(Math.min(pollMs, Math.max(0, deadline - now())));
+      }
+      if (online) {
+        wifiDownSince = null;
+      } else {
+        busy = null;
+        if (timer && phase === 'NO_WIFI') await startHotspot();
+      }
+    } finally {
+      // Back online: keep showing "retrying" until the next poll sees it.
+      if (!online) busy = null;
     }
   }
 
@@ -326,9 +354,12 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
         logFailure('wifi.isConnected', err);
         return false;
       });
-      if (!bootChecked) {
+      // An unanswered question (nmcli failed) is asked again on the next poll,
+      // with the default grace meanwhile: never assume "no saved WiFi".
+      const saved = bootChecked ? null : await savedNetwork();
+      if (!bootChecked && saved !== null) {
         bootChecked = true;
-        if (await savedNetwork()) {
+        if (saved) {
           if (hasPhotos() && !wifiUp) {
             // After a power cut the router may take minutes: keep the slideshow
             // (with the banner) and let the 30-minute rule decide, from now.
@@ -337,6 +368,8 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
           } else if (!hasPhotos()) {
             graceMs = Math.max(graceMs, savedNetworkGraceMs);
           }
+        } else {
+          graceMs = Math.min(graceMs, noSavedNetworkGraceMs);
         }
       }
       if (wifiUp) wifiDownSince = null;
@@ -363,13 +396,13 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
         current,
         wifiUp,
         internet,
-        tailscaleLoggedIn: ts.loggedIn,
         minutesWithoutWifi: wifiDownSince === null ? 0 : (now() - wifiDownSince) / 60_000,
         hasPhotos: hasPhotos(),
       });
-      const previous = phase;
       phase = result.phase;
       showOfflineBanner = result.showOfflineBanner;
+      // A join or retry that worked: cleared once the frame is seen online.
+      if (busy && (phase !== 'NO_WIFI' || now() > busy.until)) busy = null;
 
       if (phase === 'NO_WIFI') {
         const inGrace = now() - startedAt < graceMs;
@@ -379,12 +412,6 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
         await stopHotspot(true);
       }
 
-      if (phase === 'NO_TAILSCALE') {
-        maybeStartTailscaleLogin();
-      } else {
-        if (previous === 'NO_TAILSCALE') tailscaleLastAttempt = -Infinity;
-        tailscaleUrl = undefined;
-      }
       if (phase === 'READY') lastError = undefined;
     } catch (err) {
       logFailure('poll', err);
