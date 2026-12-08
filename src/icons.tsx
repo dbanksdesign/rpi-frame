@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /**
- * App glyphs that @var-ui/icons doesn't ship (photo, upload, trash, TV…). Same contract as the
+ * App glyphs that @var-ui/icons doesn't ship (photo, upload, trash, screen…). Same contract as the
  * Var UI set: 24×24 grid, 2px round strokes in `currentColor`, decorative (`aria-hidden`).
  * Wrap in Var UI's `<Icon>` for recipe sizing, or pass to `icon` props directly.
  */
@@ -59,7 +59,7 @@ export const trashGlyph = glyph(
 
 export const playGlyph = glyph(<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" />)
 
-export const tvGlyph = glyph(
+export const screenGlyph = glyph(
   <>
     <rect x="2" y="4" width="20" height="13" rx="2" />
     <path d="M8 21h8M12 17v4" />

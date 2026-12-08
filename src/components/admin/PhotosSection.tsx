@@ -137,7 +137,7 @@ interface PhotosSectionProps {
   newIds: ReadonlySet<string>
   pendingIds: ReadonlySet<string>
   onOpen: (image: Image) => void
-  /** Phone-only glance at what the TV is showing. */
+  /** Phone-only glance at what the frame is showing. */
   nowPlaying?: ReactNode
   uploads: { items: UploadItem[]; busy: boolean; start: (files: File[]) => void; retryFailed: () => void; clear: () => void }
 }
@@ -181,7 +181,7 @@ function useInView(el: HTMLElement | null) {
 
 function tileLabel(image: Image, current: boolean) {
   const parts = [image.originalName]
-  if (current) parts.push('on the TV now')
+  if (current) parts.push('on the frame now')
   if (!image.active) parts.push('hidden from the slideshow')
   return parts.join(', ')
 }
@@ -231,7 +231,7 @@ export function PhotosSection({
           icon={<Icon size="lg">{photosGlyph}</Icon>}
           className={emptyTitle}
           title="No photos yet"
-          description="Add photos from your phone and they’ll start playing on the TV straight away."
+          description="Add photos from your phone and they’ll start playing on the frame straight away."
           action={<AddPhotosButton onFiles={uploads.start} busy={uploads.busy} size="lg" />}
         />
       </Card>
@@ -304,7 +304,7 @@ export function PhotosSection({
                 <span className={tile.badges}>
                   {current && (
                     <Badge tone="success" appearance="solid">
-                      On TV
+                      Showing
                     </Badge>
                   )}
                   {!current && newIds.has(image.id) && (

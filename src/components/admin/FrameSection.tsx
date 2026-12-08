@@ -20,7 +20,7 @@ function ScreenCard() {
         : 'Off. Photos carry on when it’s back.'
 
   return (
-    <Card title="TV screen" titleEnd={pending ? <Spinner size="sm" label="" /> : undefined}>
+    <Card title="Power" titleEnd={pending ? <Spinner size="sm" label="" /> : undefined}>
       <div className={settings.fieldRow}>
         <Switch
           size="lg"
@@ -58,7 +58,7 @@ function ScreenCard() {
 
 function AppearanceCard() {
   return (
-    <Card title="Appearance" description="For this page only. The TV isn’t affected.">
+    <Card title="Appearance" description="For this page only. The frame isn’t affected.">
       <ColorModeToggle
         appearance="iconsAndLabels"
         includeSystem

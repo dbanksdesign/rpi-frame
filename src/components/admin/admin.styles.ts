@@ -326,7 +326,7 @@ export const fab = style('fab', {
   [media.wide]: { display: 'none' },
 })
 
-// ── What's on the TV ──────────────────────────────────────────────────────────
+// ── What's on the frame ────────────────────────────────────────────────────────
 
 const nowThumb = style('now-thumb', {
   display: 'grid',
@@ -465,8 +465,8 @@ export const tile = {
     WebkitTouchCallout: 'none',
     transition: `transform ${t.duration.fast} ease, box-shadow ${t.duration.medium} ease`,
     '&:active': { transform: 'scale(0.97)' },
-    // Offset past the 3px "On TV"/"New" ring, and drawn in the text colour (the theme's focus
-    // green is too close to the "On TV" green), so focus stays visible on every tile.
+    // Offset past the 3px "Showing"/"New" ring, and drawn in the text colour (the theme's focus
+    // green is too close to the "Showing" green), so focus stays visible on every tile.
     '&:focus-visible': {
       outline: `3px solid ${t.color.text.primary}`,
       outlineOffset: '7px',

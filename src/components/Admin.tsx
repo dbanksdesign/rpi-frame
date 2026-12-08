@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react
 import { Banner, Button, Spinner, useMediaQuery } from '@var-ui/react'
 import { cx } from 'typestyles'
 import { useWebSocket, type Image } from '../context/WebSocketContext'
-import { photosGlyph, slidersGlyph, tvGlyph } from '../icons'
+import { photosGlyph, slidersGlyph, screenGlyph } from '../icons'
 import { connection, page } from './admin/admin.styles'
 import { BottomTabs } from './admin/BottomTabs'
 import { notify, NOT_CONNECTED } from './admin/notify'
@@ -101,7 +101,7 @@ function ConnectionBanner() {
         </Banner>
       ) : (
         <Banner tone="warning" role="status" icon={<Spinner size="sm" tone="warning" label="" />}>
-          Reconnecting to the frame… Changes may not reach the TV until it’s back.
+          Reconnecting to the frame… Changes may not reach it until it’s back.
         </Banner>
       )}
     </div>
@@ -227,7 +227,7 @@ function Admin() {
       return
     }
     setSheetOpen(false)
-    notify('photo', { tone: 'success', title: 'Showing on the TV now' })
+    notify('photo', { tone: 'success', title: 'Showing on the frame now' })
   }
 
   const setActive = async (image: Image, active: boolean) => {
@@ -365,7 +365,7 @@ function Admin() {
         tabs={[
           { value: 'photos', label: 'Photos', icon: photosGlyph },
           { value: 'slideshow', label: 'Slideshow', icon: slidersGlyph },
-          { value: 'frame', label: 'Frame', icon: tvGlyph },
+          { value: 'frame', label: 'Frame', icon: screenGlyph },
         ]}
       />
     </>

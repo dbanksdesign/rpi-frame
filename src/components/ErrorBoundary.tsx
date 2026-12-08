@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { errorFallback as s } from './tv.styles'
+import { errorFallback as s } from './frame.styles'
 
 interface Props {
   children: ReactNode

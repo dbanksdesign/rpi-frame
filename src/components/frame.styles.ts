@@ -1,14 +1,14 @@
 import { keyframes } from 'typestyles'
 import { style, t } from '../theme/typestyles'
 
-// Styles for what the TV shows: slideshow, setup screens, error fallback, display blanket.
+// Styles for what the frame's own screen shows: slideshow, setup screens, error fallback, display blanket.
 // These keep their original look on purpose (fixed px sizes for a 1080p screen viewed from a
 // sofa, fixed dark colours that don't follow the phone's colour mode).
 
 const tvText = '#f1f3f5'
 const tvDimmed = '#909296'
 
-const spin = keyframes.create('frame-tv-spin', { to: { transform: 'rotate(360deg)' } })
+const spin = keyframes.create('frame-setup-spin', { to: { transform: 'rotate(360deg)' } })
 
 export const slideshow = {
   container: style('slideshow', {
@@ -92,7 +92,7 @@ export const offlineBanner = style('offline-banner', {
 
 /**
  * "Back to manage" control over the slideshow. It only appears after a tap or mouse move, so
- * the TV (no pointer) never shows it.
+ * the frame (no pointer) never shows it.
  */
 export const slideshowExit = style('slideshow-exit', {
   position: 'fixed',

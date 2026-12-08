@@ -52,7 +52,7 @@ export function PhotoSheet({
         open={open}
         onOpenChange={onOpenChange}
         title={added ?? 'Photo'}
-        subtitle={[image.originalName, isCurrent ? 'On the TV now' : null].filter(Boolean).join(' · ')}
+        subtitle={[image.originalName, isCurrent ? 'On the frame now' : null].filter(Boolean).join(' · ')}
       >
         <div className={sheet.previewFrame}>
           <img
@@ -72,11 +72,11 @@ export function PhotoSheet({
             onClick={() => onShowNow(image)}
           >
             <Icon>{playGlyph}</Icon>
-            {isCurrent ? 'Showing on the TV now' : 'Show on the TV now'}
+            {isCurrent ? 'Showing on the frame now' : 'Show on the frame now'}
           </Button>
           {!image.active && (
             <Text size="sm" tone="secondary">
-              Turn on “Show in slideshow” below to put it on the TV.
+              Turn on “Show in slideshow” below to put it on the frame.
             </Text>
           )}
         </Stack>
@@ -92,7 +92,7 @@ export function PhotoSheet({
               Show in slideshow
             </Text>
             <Text as="span" size="sm" tone="secondary">
-              {image.active ? 'Turn off to skip it on the TV.' : 'Off: the TV skips this photo.'}
+              {image.active ? 'Turn off to skip it on the frame.' : 'Off: the frame skips this photo.'}
             </Text>
           </span>
         </Switch>

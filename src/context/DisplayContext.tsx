@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 interface DisplayContextType {
-  /** Whether the TV screen is on; null until the first status read finishes. */
+  /** Whether the frame's screen is on; null until the first status read finishes. */
   isOn: boolean | null
   /** A power change is in flight. */
   pending: boolean
@@ -21,11 +21,11 @@ export function useDisplay() {
 
 function powerError(on: boolean) {
   return on
-    ? "Couldn't turn the TV screen on. Check the TV is plugged in, then try again."
-    : "Couldn't turn the TV screen off. This frame may not be able to control its screen."
+    ? "Couldn't turn the screen on. Check the frame is plugged in, then try again."
+    : "Couldn't turn the screen off. This frame may not be able to control its screen."
 }
 
-/** The one source of truth for the TV's screen power, read once on load. */
+/** The one source of truth for the frame's screen power, read once on load. */
 export function DisplayProvider({ children }: { children: ReactNode }) {
   const [isOn, setIsOn] = useState<boolean | null>(null)
   const [pending, setPending] = useState(false)

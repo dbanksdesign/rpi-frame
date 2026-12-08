@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useWebSocket } from '../context/WebSocketContext'
 import { slideFit } from './slideFit'
-import { slideshow as s } from './tv.styles'
+import { slideshow as s } from './frame.styles'
 
 const screenAspect = () => window.innerWidth / window.innerHeight
 

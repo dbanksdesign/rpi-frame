@@ -1,11 +1,11 @@
 import { Button, Icon, Text } from '@var-ui/react'
 import { useDisplay } from '../../context/DisplayContext'
 import { useWebSocket } from '../../context/WebSocketContext'
-import { playGlyph, tvGlyph } from '../../icons'
+import { playGlyph, screenGlyph } from '../../icons'
 import { nowPlaying, textAction } from './admin.styles'
 import { shortDuration } from './duration'
 
-/** What the TV shows right now, in words: "Holidays · 2 min each". */
+/** What the frame shows right now, in words: "Holidays · 2 min each". */
 function useNowPlaying() {
   const { images, collections, slideshowState } = useWebSocket()
   const { isOn } = useDisplay()
@@ -14,21 +14,21 @@ function useNowPlaying() {
   const source = collection?.name ?? 'All photos'
   const detail = `${source} · ${shortDuration(slideshowState.duration)} each`
   const empty = images.length === 0
-  const title = isOn === false ? 'TV screen is off' : current ? 'On the TV now' : 'Nothing on the TV yet'
+  const title = isOn === false ? 'Screen is off' : current ? 'On the frame now' : 'Nothing on the frame yet'
   return { current, title, detail: empty ? 'Add photos to start' : detail, off: isOn === false, empty }
 }
 
 function Thumb({ src, off }: { src: string | null; off: boolean }) {
   return (
     <span className={nowPlaying.thumb} data-off={off || undefined} aria-hidden="true">
-      {src ? <img src={src} alt="" /> : <Icon>{tvGlyph}</Icon>}
+      {src ? <img src={src} alt="" /> : <Icon>{screenGlyph}</Icon>}
     </span>
   )
 }
 
 const thumbSrc = (id: string) => `/api/images/${encodeURIComponent(id)}/thumb?v=sq600`
 
-/** Phone strip at the top of Photos: a glance at the TV, tapping it opens the Slideshow tab. */
+/** Phone strip at the top of Photos: a glance at the frame, tapping it opens the Slideshow tab. */
 export function NowPlayingStrip({ onOpen }: { onOpen: () => void }) {
   const { current, title, detail, off, empty } = useNowPlaying()
   if (empty) {

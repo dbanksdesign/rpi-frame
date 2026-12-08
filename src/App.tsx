@@ -11,10 +11,10 @@ import { useVersionReload } from './update/useVersionReload'
 import { COLOR_MODE } from './theme/colorModeConfig'
 import { frameGlyph } from './icons'
 import { header, page, toastRegion } from './components/admin/admin.styles'
-import { displayBlanket, offlineBanner, slideshowExit } from './components/tv.styles'
+import { displayBlanket, offlineBanner, slideshowExit } from './components/frame.styles'
 import { COMPACT_QUERY } from './theme/typestyles'
 
-// Route-level code splitting: the TV never downloads the admin screens (and the phone never
+// Route-level code splitting: the frame never downloads the admin screens (and the phone never
 // downloads Setup). Both still share the React and Var UI vendor chunks and the one stylesheet.
 const Slideshow = lazy(() => import('./components/Slideshow'))
 const Admin = lazy(() => import('./components/Admin'))
@@ -47,7 +47,7 @@ const EXIT_HIDE_MS = 3000
 
 /**
  * On a phone or laptop the slideshow has no Escape key to leave it. A tap or mouse move shows a
- * "Back" button for a few seconds; the TV has no pointer, so it never sees it.
+ * "Back" button for a few seconds; the frame has no pointer, so it never sees it.
  */
 function SlideshowExit({ onExit }: { onExit: () => void }) {
   const [visible, setVisible] = useState(false)

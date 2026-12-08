@@ -55,7 +55,7 @@ function PlayingCard() {
         <Select
           renderOption={(option) => <span className={optionRow}>{option.label}</span>}
           size="lg"
-          label="Show on the TV"
+          label="Show on the frame"
           value={activeId}
           onValueChange={(value) => choose(typeof value === 'string' ? value : '')}
           options={[
@@ -64,11 +64,11 @@ function PlayingCard() {
           ]}
         />
         <Text size="sm" tone="secondary">
-          The TV switches straight away.
+          The frame switches straight away.
         </Text>
         {activeCollection && activeImages.length === 0 && (
           <Alert tone="warning" title="Nothing to show">
-            “{activeCollection.name}” has no visible photos, so the TV is blank. Add photos to it or pick another
+            “{activeCollection.name}” has no visible photos, so the frame is blank. Add photos to it or pick another
             collection.
           </Alert>
         )}
@@ -312,7 +312,7 @@ function CollectionsCard() {
   const [deleting, setDeleting] = useState<Collection | null>(null)
   const [acting, setActing] = useState<Collection | null>(null)
 
-  const showOnTv = (collection: Collection) => {
+  const showOnFrame = (collection: Collection) => {
     if (!setActiveCollection(collection.id)) {
       notify('playing', NOT_CONNECTED)
       return
@@ -339,7 +339,7 @@ function CollectionsCard() {
         tone: 'success',
         title: `Deleted “${collection.name}”`,
         description: wasPlaying
-          ? 'The TV is showing all photos again. The photos are still in your library.'
+          ? 'The frame is showing all photos again. The photos are still in your library.'
           : 'Its photos are still in your library.',
         durationMs: 4000,
       })
@@ -349,7 +349,7 @@ function CollectionsCard() {
   }
 
   return (
-    <Card title="Collections" description="Group photos so the TV can show just one set, like “Holidays”.">
+    <Card title="Collections" description="Group photos so the frame can show just one set, like “Holidays”.">
       {collections.length > 0 && (
         <ul className={settings.collectionList}>
           {collections.map((c) => {
@@ -379,7 +379,7 @@ function CollectionsCard() {
                     </Text>
                     <Text as="span" size="sm" tone="secondary">
                       {plural(count, 'photo')}
-                      {playing ? ' · on the TV' : ''}
+                      {playing ? ' · on the frame' : ''}
                     </Text>
                   </span>
                   <Icon name="chevronRight" />
@@ -410,9 +410,9 @@ function CollectionsCard() {
               appearance="solid"
               className={fullWidth}
               disabled={slideshowState.activeCollectionId === acting.id}
-              onClick={() => showOnTv(acting)}
+              onClick={() => showOnFrame(acting)}
             >
-              {slideshowState.activeCollectionId === acting.id ? 'Showing on the TV now' : 'Show on the TV'}
+              {slideshowState.activeCollectionId === acting.id ? 'Showing on the frame now' : 'Show on the frame'}
             </Button>
             <Button
               size="lg"
@@ -453,7 +453,7 @@ function CollectionsCard() {
           <AlertDialog.Description>
             The photos in it stay in your library.
             {deleting && slideshowState.activeCollectionId === deleting.id
-              ? ' The TV will go back to showing all photos.'
+              ? ' The frame will go back to showing all photos.'
               : ''}
           </AlertDialog.Description>
           <AlertDialog.Actions>

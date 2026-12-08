@@ -3,4 +3,4 @@
 import '@var-ui/core/styles'
 import './theme/styles'
 import './components/admin/admin.styles'
-import './components/tv.styles'
+import './components/frame.styles'

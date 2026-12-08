@@ -5,7 +5,7 @@ import type { SetupState } from '../setup/types'
 import type { Screen } from '../setup/screenFor'
 import { wifiQrPayload } from '../setup/wifiQr'
 import { adminUrl } from '../setup/adminUrl'
-import { setup as s } from './tv.styles'
+import { setup as s } from './frame.styles'
 
 const READY_CARD_MS = 60_000
 
