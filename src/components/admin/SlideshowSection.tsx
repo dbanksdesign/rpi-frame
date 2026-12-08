@@ -17,7 +17,7 @@ import {
 } from '@var-ui/react'
 import { useWebSocket, type Collection, type Image } from '../../context/WebSocketContext'
 import { folderGlyph, plusGlyph, trashGlyph } from '../../icons'
-import { fullWidth, optionRow, page, settings, sheet } from './admin.styles'
+import { fullWidth, optionRow, page, settings, sheet, solidSegments } from './admin.styles'
 import { api, errorMessage, jsonInit } from './api'
 import { DURATION_PRESETS, describeDuration, fromMs, toMs, validateDuration, type TimeUnit } from './duration'
 import { WatchHereButton } from './NowPlaying'
@@ -73,8 +73,8 @@ function PlayingCard() {
             collection.
           </Alert>
         )}
+        <WatchHereButton />
       </div>
-      <WatchHereButton />
     </Card>
   )
 }
@@ -184,6 +184,7 @@ function DurationCard() {
             />
             <SegmentedControl
               aria-label="Unit"
+              className={solidSegments}
               fullWidth
               size="lg"
               value={unit}
@@ -214,7 +215,7 @@ interface CollectionFormProps {
   editing: Collection | null
 }
 
-function CollectionForm({ open, onOpenChange, editing }: CollectionFormProps) {
+export function CollectionForm({ open, onOpenChange, editing }: CollectionFormProps) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)

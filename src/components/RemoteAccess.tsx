@@ -71,7 +71,7 @@ function RemoteAccess() {
   return (
     <Card
       title="Remote access"
-      description="Optional. Lets someone you trust help with the frame from anywhere. Uses Tailscale, a free service."
+      description="Optional. Let someone you trust help from anywhere."
     >
       <Stack gap="md" aria-live="polite">
         {status === null ? (
@@ -92,7 +92,7 @@ function RemoteAccess() {
           </Alert>
         ) : loginUrl ? (
           <Stack gap="sm">
-            <Text size="sm">Sign in to Tailscale to finish (create a free account if you don’t have one).</Text>
+            <Text size="sm">Remote access uses Tailscale, a free service. Sign in to finish (create an account if you don’t have one).</Text>
             <div className={settings.qrRow}>
               <div className={settings.qr}>
                 <QRCodeSVG value={loginUrl} size={144} level="M" />

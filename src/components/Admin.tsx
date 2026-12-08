@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { Banner, Button, Spinner, useMediaQuery } from '@var-ui/react'
 import { cx } from 'typestyles'
 import { useWebSocket, type Image } from '../context/WebSocketContext'
@@ -11,7 +11,7 @@ import { api, errorMessage } from './admin/api'
 import { FrameSection } from './admin/FrameSection'
 import { NowPlayingStrip } from './admin/NowPlaying'
 import { PhotoSheet } from './admin/PhotoSheet'
-import { HIDDEN_FILTER, PhotosSection } from './admin/PhotosSection'
+import { ACCEPT, HIDDEN_FILTER, PhotosSection } from './admin/PhotosSection'
 import { SlideshowSection } from './admin/SlideshowSection'
 import { useUploader, type UploadSummary } from './admin/useUploader'
 
@@ -195,6 +195,27 @@ function Admin() {
     document.getElementById('photos')?.scrollIntoView({ block: 'start' })
   }
 
+  // Desktop: drop photos anywhere on the Photos column.
+  const [dragging, setDragging] = useState(false)
+  const dropHandlers = {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+      setDragging(true)
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+    },
+    onDrop: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return
+      e.preventDefault()
+      setDragging(false)
+      const files = Array.from(e.dataTransfer.files).filter((f) => ACCEPT.split(',').includes(f.type))
+      if (files.length > 0 && !uploader.busy) startUpload(files)
+    },
+  }
+
   const openPhoto = (image: Image) => {
     setOpenId(image.id)
     setSheetOpen(true)
@@ -291,7 +312,12 @@ function Admin() {
     <>
       <ConnectionBanner />
       <div className={page.layout}>
-        <section {...panel('photos')}>
+        <section
+          {...panel('photos')}
+          {...dropHandlers}
+          className={cx(panel('photos').className, page.dropTarget)}
+          data-dragging={dragging || undefined}
+        >
           <PhotosSection
             hasData={hasData}
             images={shown}

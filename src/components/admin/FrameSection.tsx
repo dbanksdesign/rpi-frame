@@ -4,7 +4,7 @@ import RemoteAccess from '../RemoteAccess'
 import ScreenOrientation from '../ScreenOrientation'
 import UpdatePanel from '../UpdatePanel'
 import { cx } from 'typestyles'
-import { appearanceToggle, frameSlots, settings, switchRow, switchTarget, switchText } from './admin.styles'
+import { appearanceToggle, settings, solidSegments, switchRow, switchTarget, switchText } from './admin.styles'
 
 function ScreenCard() {
   const { isOn, pending, error, setPower, clearError } = useDisplay()
@@ -64,7 +64,7 @@ function AppearanceCard() {
         includeSystem
         size="lg"
         aria-label="Colour scheme"
-        className={appearanceToggle}
+        className={cx(appearanceToggle, solidSegments)}
       />
     </Card>
   )
@@ -76,19 +76,20 @@ export function FrameSection() {
       <Heading level={2} size="lg" id="frame-heading">
         Frame
       </Heading>
-      <div className={frameSlots.screen}>
+      {/* Each card in its own box, so desktop's columns never split one. */}
+      <div>
         <ScreenCard />
       </div>
-      <div className={frameSlots.orientation}>
+      <div>
         <ScreenOrientation />
       </div>
-      <div className={frameSlots.appearance}>
+      <div>
         <AppearanceCard />
       </div>
-      <div className={frameSlots.update}>
+      <div>
         <UpdatePanel />
       </div>
-      <div className={frameSlots.remote}>
+      <div>
         <RemoteAccess />
       </div>
     </>

@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, IconButton, ProgressBar, Skeleton, Text } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { photosGlyph, plusGlyph } from '../../icons'
-import { fab, filterChips, grid, page, tile, upload } from './admin.styles'
+import { fab, filterChips, filterRow, grid, newChip, page, tile, upload } from './admin.styles'
+import { CollectionForm } from './SlideshowSection'
 import type { UploadItem } from './useUploader'
 
 /** Filter value for photos hidden from the slideshow (collection ids are UUIDs, so no clash). */
@@ -54,7 +55,7 @@ function UploadPanel({ items, busy, onRetry, onDismiss }: UploadPanelProps) {
         <ProgressBar
           label={`Uploading ${position} of ${sending.length}`}
           value={value}
-          valueLabel={current ? `${Math.round(current.progress * 100)}%` : undefined}
+          valueLabel={`${Math.round(value)}%`}
         />
         {current && (
           <Text size="sm" tone="secondary" lineClamp={1}>
@@ -158,7 +159,8 @@ export function PhotosSection({
   const addTileInView = useInView(addTile)
   const filterName = collections.find((c) => c.id === filter)?.name
   const hiddenCount = images.filter((i) => !i.active).length
-  const showChips = totalCount > 0 && (collections.length > 0 || hiddenTotal > 0 || filter === HIDDEN_FILTER)
+  const showChips = totalCount > 0
+  const [creating, setCreating] = useState(false)
 
   let body
   if (!hasData) {
@@ -204,7 +206,7 @@ export function PhotosSection({
   } else {
     body = (
       <ul className={grid} aria-label="Photos">
-        <li className={tile.addSlot} ref={setAddTile}>
+        <li ref={setAddTile}>
           <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
             <Button appearance="ghost" className={tile.add} disabled={uploads.busy} loading={uploads.busy}>
               <Icon size="lg">{plusGlyph}</Icon>
@@ -254,15 +256,14 @@ export function PhotosSection({
                       New
                     </Badge>
                   )}
-                </span>
-                {!image.active && (
-                  <span className={tile.hiddenMark}>
+                  {!image.active && (
                     <Badge appearance="solid" className={tile.badgeIcon}>
                       <Icon name="eyeOff" size="sm" />
                       Hidden
                     </Badge>
-                  </span>
-                )}
+                  )}
+                </span>
+
               </button>
             </li>
           )
@@ -291,30 +292,36 @@ export function PhotosSection({
             {summary}
           </Text>
         </div>
-        <AddPhotosButton onFiles={uploads.start} busy={uploads.busy} className={page.wideOnly} />
       </div>
 
       {nowPlaying}
 
       {showChips && (
-        <ChipGroup
-          aria-label="Filter photos"
-          className={filterChips}
-          value={filter}
-          onValueChange={(value) => onFilterChange(value ?? '')}
-          options={[
-            { value: '', label: 'All' },
-            ...collections.map((c) => ({ value: c.id, label: c.name })),
-            ...(hiddenTotal > 0 || filter === HIDDEN_FILTER ? [{ value: HIDDEN_FILTER, label: `Hidden (${hiddenTotal})` }] : []),
-          ]}
-        />
+        <div className={filterRow}>
+          <ChipGroup
+            aria-label="Filter photos"
+            className={filterChips}
+            value={filter}
+            onValueChange={(value) => onFilterChange(value ?? '')}
+            options={[
+              { value: '', label: 'All' },
+              ...collections.map((c) => ({ value: c.id, label: c.name })),
+              ...(hiddenTotal > 0 || filter === HIDDEN_FILTER ? [{ value: HIDDEN_FILTER, label: `Hidden (${hiddenTotal})` }] : []),
+            ]}
+          />
+          <Button size="sm" appearance="ghost" className={newChip} onClick={() => setCreating(true)}>
+            <Icon>{plusGlyph}</Icon>
+            New collection
+          </Button>
+        </div>
       )}
+      <CollectionForm open={creating} onOpenChange={setCreating} editing={null} />
 
       <UploadPanel items={uploads.items} busy={uploads.busy} onRetry={uploads.retryFailed} onDismiss={uploads.clear} />
 
       {body}
 
-      {hasData && !addTileInView && (
+      {hasData && images.length > 0 && !addTileInView && (
         // Phones: once the "Add photos" tile scrolls away, a round "+" keeps adding in thumb reach.
         <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
           <IconButton

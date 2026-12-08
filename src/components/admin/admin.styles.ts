@@ -68,6 +68,8 @@ export const textAction = style('text-action', {
   fontSize: t.fontSize.md,
   fontWeight: t.fontWeight.medium,
   '&[data-start]': { marginInlineStart: `calc(-1 * ${t.space.xs})`, alignSelf: 'flex-start' },
+  // Last thing in a card: let the card's own padding be the space below the label.
+  '&:last-child': { marginBlockEnd: `calc((1.5rem - 2.75rem) / 2)` },
   '&[data-end]': { marginInlineEnd: `calc(-1 * ${t.space.xs})` },
 })
 
@@ -159,6 +161,15 @@ export const page = {
       alignItems: 'start',
     },
   }),
+  /** Desktop drag-and-drop: the photos column lights up while files are dragged over it. */
+  dropTarget: style('drop-target', {
+    borderRadius: t.radius.lg,
+    '&[data-dragging]': {
+      outline: `2px dashed ${t.color.tone.accent.foreground}`,
+      outlineOffset: `${t.space.xs}`,
+      backgroundColor: `${t.color.tone.accent.subtleBackground}`,
+    },
+  }),
   panel: style('panel', {
     display: 'flex',
     flexDirection: 'column',
@@ -176,18 +187,17 @@ export const page = {
   photosArea: style('photos-area', { [media.wide]: { gridArea: 'photos' } }),
   slideshowArea: style('slideshow-area', { [media.wide]: { gridArea: 'slideshow' } }),
   frameArea: style('frame-area', {
-    // Three columns: Orientation (the tallest) runs down the middle beside two rows of short cards.
+    // Two balanced columns that read top to bottom, left then right (the same order as on a
+    // phone); every card keeps its own height and the same gap below it.
     [media.wide]: {
       gridArea: 'frame',
-      display: 'grid',
-      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-      gridTemplateAreas: '"title title title" "screen orientation appearance" "update orientation remote"',
-      // Each card keeps its own height; no blank padding to match a taller neighbour.
-      alignItems: 'start',
-      gap: t.space.md,
+      display: 'block',
+      columns: 2,
+      columnGap: t.space.md,
       paddingTop: t.space.xl,
       borderTop: `${t.borderWidth.default} solid ${t.color.border.default}`,
-      '& > h2': { gridArea: 'title' },
+      '& > h2': { columnSpan: 'all', marginBottom: t.space.md },
+      '& > div': { breakInside: 'avoid', marginBottom: t.space.md },
     },
   }),
   /** Desktop: the slideshow column stays in view beside a long grid, when it fits the window. */
@@ -225,18 +235,6 @@ export const connection = {
     [media.compact]: { top: `calc(${t.space.xs} + ${safeTop})` },
     marginBottom: t.space.md,
   }),
-}
-
-/** One Frame card's place in the desktop grid; the card fills it so rows line up. */
-const frameSlot = (area: string) =>
-  style(`frame-slot-${area}`, { [media.wide]: { gridArea: area, display: 'grid' } })
-
-export const frameSlots = {
-  screen: frameSlot('screen'),
-  orientation: frameSlot('orientation'),
-  appearance: frameSlot('appearance'),
-  update: frameSlot('update'),
-  remote: frameSlot('remote'),
 }
 
 // ── Phone tab bar + floating upload button ────────────────────────────────────
@@ -363,13 +361,21 @@ export const nowPlaying = {
  * Photo filter chips: one scrolling row on phones (no wrapping into a second line), 44px tall
  * wherever the tab bar shows or on touch screens. Var UI's chips are 28px, sized for a mouse.
  */
-export const filterChips = style('filter-chips', {
+export const filterRow = style('filter-row', {
   display: 'flex',
+  alignItems: 'center',
   gap: t.space.xs,
   overflowX: 'auto',
   scrollbarWidth: 'none',
   marginInline: `calc(-1 * ${t.space.md})`,
   paddingInline: t.space.md,
+  [media.wide]: { flexWrap: 'wrap', overflowX: 'visible', marginInline: 0, paddingInline: 0 },
+})
+
+export const filterChips = style('filter-chips', {
+  display: 'flex',
+  gap: t.space.xs,
+  flexShrink: 0,
   // Var UI's neutral chip looks the same selected or not, so draw the selection here.
   '& > *': {
     flexShrink: 0,
@@ -385,7 +391,21 @@ export const filterChips = style('filter-chips', {
     fontWeight: t.fontWeight.semibold,
   },
   [media.thumb]: { '& > *': { minHeight: '2.75rem', paddingInline: t.space.md } },
-  [media.wide]: { flexWrap: 'wrap', overflowX: 'visible', marginInline: 0, paddingInline: 0 },
+  [media.wide]: { flexWrap: 'wrap' },
+})
+
+/** "+ New collection" at the end of the chip row: a dashed chip, so it reads as an action. */
+export const newChip = style('new-chip', {
+  flexShrink: 0,
+  height: 'auto',
+  minHeight: '1.75rem',
+  paddingInline: t.space.sm,
+  borderRadius: t.radius.full,
+  border: `${t.borderWidth.default} dashed ${t.color.tone.accent.border}`,
+  color: t.color.tone.accent.foreground,
+  fontWeight: t.fontWeight.medium,
+  whiteSpace: 'nowrap',
+  [media.thumb]: { minHeight: '2.75rem', paddingInline: t.space.md },
 })
 
 // ── Photo grid ────────────────────────────────────────────────────────────────
@@ -400,9 +420,9 @@ export const grid = style('photo-grid', {
   '@media (min-width: 23.75rem)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
   '@media (min-width: 40rem)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: t.space.sm },
   [media.tablet]: { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
-  // Beside the slideshow column there's less room: four across until the window is very wide.
+  // Beside the slideshow column there's less room: four across, five once the window is wide.
   [media.wide]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
-  '@media (min-width: 96rem)': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
+  '@media (min-width: 80rem)': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
 })
 
 export const tile = {
@@ -457,22 +477,8 @@ export const tile = {
     gap: t.space.xxs,
     pointerEvents: 'none',
   }),
-  hiddenMark: style('tile-hidden', {
-    position: 'absolute',
-    inset: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.space.xxs,
-    color: t.color.text.primary,
-    fontSize: t.fontSize.sm,
-    fontWeight: t.fontWeight.semibold,
-    pointerEvents: 'none',
-  }),
   badgeIcon: style('tile-badge-icon', { display: 'inline-flex', alignItems: 'center', gap: t.space.xxs }),
-  /** "Add photos" as the grid's first tile, on phones and tablets (desktop has a header button). */
-  addSlot: style('tile-add-slot', { [media.wide]: { display: 'none' } }),
+  /** "Add photos" is always the grid's first tile. */
   add: style('tile-add', {
     width: '100%',
     height: 'auto',
@@ -501,6 +507,7 @@ export const sheet = {
   popup: style('sheet-popup', {
     '&[data-placement="bottom"]': { height: 'auto', maxHeight: '92dvh' },
   }),
+  heading: style('sheet-heading', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
   title: style('sheet-title', {
     minWidth: 0,
     overflow: 'hidden',
@@ -518,8 +525,6 @@ export const sheet = {
     borderRadius: t.radius.lg,
   }),
   previewHidden: style('sheet-preview-hidden', { opacity: 0.5, filter: 'grayscale(1)' }),
-  meta: style('sheet-meta', { display: 'flex', flexDirection: 'column', gap: t.space.xxs, minWidth: 0 }),
-  name: style('sheet-name', { overflowWrap: 'anywhere' }),
   row: style('sheet-row', {
     display: 'flex',
     alignItems: 'center',
@@ -602,13 +607,16 @@ export const upload = {
  * through, so mirror that variant here. In dark mode the selected segment gets a lighter plate
  * so the choice reads at a glance.
  */
+/** Segmented controls: the selected segment uses the same solid accent as the other choices. */
+export const solidSegments = style('solid-segments', {
+  '&::after': { backgroundColor: t.color.tone.accent.background, boxShadow: 'none' },
+  '& > [data-selected], & > [data-selected]:hover': { color: t.color.tone.accent.foregroundOnBackground },
+})
+
 export const appearanceToggle = style('appearance-toggle', {
   display: 'flex',
   width: '100%',
   '& > *': { flex: '1 1 0', minWidth: 0 },
-  // Selected segment: the same solid accent as the other choices on the page.
-  '&::after': { backgroundColor: t.color.tone.accent.background, boxShadow: 'none' },
-  '& > [data-selected], & > [data-selected]:hover': { color: t.color.tone.accent.foregroundOnBackground },
 })
 
 /** Selected look for choice grids (frame shape, time per photo): solid accent, like the chips. */

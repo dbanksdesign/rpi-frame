@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { AlertDialog, Button, Checkbox, Icon, Stack, Text } from '@var-ui/react'
+import { AlertDialog, Button, Checkbox, Icon, Stack, Switch, Text } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { playGlyph, trashGlyph } from '../../icons'
 import { cx } from 'typestyles'
-import { fullWidth, settings, sheet } from './admin.styles'
+import { fullWidth, settings, sheet, switchRow, switchTarget, switchText } from './admin.styles'
 import { Sheet } from './Sheet'
 
 interface PhotoSheetProps {
@@ -48,20 +48,18 @@ export function PhotoSheet({
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange} title={added ?? 'Photo'}>
+      <Sheet
+        open={open}
+        onOpenChange={onOpenChange}
+        title={added ?? 'Photo'}
+        subtitle={[image.originalName, isCurrent ? 'On the TV now' : null].filter(Boolean).join(' · ')}
+      >
         <div className={sheet.previewFrame}>
           <img
             src={image.path}
             alt={image.originalName}
             className={cx(sheet.preview, !image.active && sheet.previewHidden)}
           />
-        </div>
-        <div className={sheet.meta}>
-          <Text size="sm" tone="secondary" className={sheet.name}>
-            {[image.originalName, isCurrent ? 'On the TV now' : !image.active ? 'Hidden from the slideshow' : null]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
         </div>
 
         <Stack gap="xs">
@@ -78,20 +76,26 @@ export function PhotoSheet({
           </Button>
           {!image.active && (
             <Text size="sm" tone="secondary">
-              This photo is hidden. Show it in the slideshow again to put it on the TV.
+              Turn on “Show in slideshow” below to put it on the TV.
             </Text>
           )}
         </Stack>
 
-        <Button
+        <Switch
           size="lg"
-          appearance="outline"
-          className={fullWidth}
-          onClick={() => onSetActive(image, !image.active)}
+          className={cx(switchTarget, switchRow)}
+          checked={image.active}
+          onCheckedChange={(on) => onSetActive(image, on)}
         >
-          <Icon name={image.active ? 'eyeOff' : 'eye'} />
-          {image.active ? 'Hide from slideshow' : 'Show in slideshow again'}
-        </Button>
+          <span className={switchText}>
+            <Text as="span" weight="medium">
+              Show in slideshow
+            </Text>
+            <Text as="span" size="sm" tone="secondary">
+              {image.active ? 'Turn off to skip it on the TV.' : 'Off: the TV skips this photo.'}
+            </Text>
+          </span>
+        </Switch>
 
         {collections.length > 0 ? (
           <div className={settings.fieldRow}>
