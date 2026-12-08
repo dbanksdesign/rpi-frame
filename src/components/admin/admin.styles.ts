@@ -177,6 +177,8 @@ export const page = {
     minWidth: 0,
     scrollMarginTop: `calc(${t.size.nav.bar} + ${t.space.md})`,
     [media.compact]: {
+      // No header bar here, so only clear the notch.
+      scrollMarginTop: safeTop,
       '&:not([data-current])': { display: 'none' },
     },
   }),

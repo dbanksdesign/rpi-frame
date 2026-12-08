@@ -11,7 +11,7 @@ import { api, errorMessage } from './admin/api'
 import { FrameSection } from './admin/FrameSection'
 import { NowPlayingStrip } from './admin/NowPlaying'
 import { PhotoSheet } from './admin/PhotoSheet'
-import { ACCEPT, HIDDEN_FILTER, PhotosSection } from './admin/PhotosSection'
+import { HIDDEN_FILTER, PhotosSection } from './admin/PhotosSection'
 import { SlideshowSection } from './admin/SlideshowSection'
 import { useUploader, type UploadSummary } from './admin/useUploader'
 
@@ -211,8 +211,10 @@ function Admin() {
       if (!e.dataTransfer.types.includes('Files')) return
       e.preventDefault()
       setDragging(false)
-      const files = Array.from(e.dataTransfer.files).filter((f) => ACCEPT.split(',').includes(f.type))
-      if (files.length > 0 && !uploader.busy) startUpload(files)
+      // Every dropped file goes to the uploader: precheck turns the wrong kinds into visible
+      // failures instead of dropping them silently, and files dropped mid-upload join the queue.
+      const files = Array.from(e.dataTransfer.files)
+      if (files.length > 0) startUpload(files)
     },
   }
 

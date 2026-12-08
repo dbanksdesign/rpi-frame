@@ -31,6 +31,15 @@ describe('thumbnails', () => {
     expect(meta.height).toBe(THUMB_SIZE);
   });
 
+  it('shares one job between overlapping first requests', async () => {
+    const root = await dataRoot();
+    const [a, b, c] = await Promise.all([1, 2, 3].map(() => getThumbnail(root, 'photo.jpg')));
+    expect(new Set([a, b, c]).size).toBe(1);
+    expect((await sharp(a).metadata()).width).toBe(THUMB_SIZE);
+    // No temp files left behind.
+    expect(fs.readdirSync(path.join(root, 'thumbs'))).toEqual([path.basename(a)]);
+  });
+
   it('versions the cache file name so a recipe change regenerates old thumbnails', () => {
     expect(path.basename(thumbnailPath('/data', 'abc.jpg'))).toBe(`abc-sq${THUMB_SIZE}.webp`);
   });

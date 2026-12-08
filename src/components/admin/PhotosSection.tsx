@@ -148,7 +148,8 @@ function useScrollEdges(el: HTMLElement | null) {
   useEffect(() => {
     if (!el) return
     const check = () => {
-      const max = el.scrollWidth - el.clientWidth
+      // Wide screens wrap the row instead of scrolling it: nothing is past an edge to fade.
+      const max = getComputedStyle(el).overflowX === 'visible' ? 0 : el.scrollWidth - el.clientWidth
       const next = { start: el.scrollLeft > 1, end: max - el.scrollLeft > 1 }
       setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
     }
@@ -156,9 +157,13 @@ function useScrollEdges(el: HTMLElement | null) {
     el.addEventListener('scroll', check, { passive: true })
     const observer = new ResizeObserver(check)
     observer.observe(el)
+    // Chips come and go as collections change without the row itself resizing.
+    const mutations = new MutationObserver(check)
+    mutations.observe(el, { childList: true, subtree: true, characterData: true })
     return () => {
       el.removeEventListener('scroll', check)
       observer.disconnect()
+      mutations.disconnect()
     }
   }, [el])
   return edges
@@ -393,7 +398,7 @@ export function PhotosSection({
 
       {body}
 
-      {hasData && images.length > 0 && !addTileInView && (
+      {hasData && (images.length > 0 || pending.length > 0) && !addTileInView && (
         // Phones: once the "Add photos" tile scrolls away, a round "+" keeps adding in thumb reach.
         <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start}>
           <IconButton

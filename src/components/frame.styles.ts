@@ -98,7 +98,8 @@ export const slideshowExit = style('slideshow-exit', {
   position: 'fixed',
   top: `max(${t.space.md}, env(safe-area-inset-top, 0px))`,
   left: `max(${t.space.md}, env(safe-area-inset-left, 0px))`,
-  zIndex: 1001,
+  // Above the screen-off blanket (9999), so a phone can still leave a blacked-out slideshow.
+  zIndex: 10000,
   transition: `opacity ${t.duration.slow} ease`,
   // Stays tappable while faded so the first tap on it works.
   '&[data-hidden]': { opacity: 0 },

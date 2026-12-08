@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
@@ -39,16 +40,18 @@ export async function getThumbnail(dataRoot: string, filename: string): Promise<
   const source = path.join(dataRoot, 'uploads', filename);
   const target = thumbnailPath(dataRoot, filename);
 
-  const sourceStat = await fs.promises.stat(source);
-  const targetStat = await fs.promises.stat(target).catch(() => null);
-  if (targetStat && targetStat.mtimeMs >= sourceStat.mtimeMs) return target;
-
+  // Claim the slot before any await, so overlapping first requests can't start two jobs.
   const pending = inFlight.get(target);
   if (pending) return pending;
 
   const job = (async () => {
+    const sourceStat = await fs.promises.stat(source);
+    const targetStat = await fs.promises.stat(target).catch(() => null);
+    if (targetStat && targetStat.mtimeMs >= sourceStat.mtimeMs) return target;
+
     await fs.promises.mkdir(thumbsDir(dataRoot), { recursive: true });
-    const tmp = `${target}.${process.pid}.tmp`;
+    // Unique per job too, in case another process (a second server) writes the same thumbnail.
+    const tmp = `${target}.${process.pid}.${randomUUID()}.tmp`;
     try {
       await sharp(source)
         .rotate()
