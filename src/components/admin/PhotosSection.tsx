@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, IconButton, ProgressBar, Skeleton, Text } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { photosGlyph, plusGlyph } from '../../icons'
@@ -117,6 +117,21 @@ interface PhotosSectionProps {
   uploads: { items: UploadItem[]; busy: boolean; start: (files: File[]) => void; retryFailed: () => void; clear: () => void }
 }
 
+/** Whether `el` is on screen; false when there's no element (so the floating button shows). */
+function useInView(el: HTMLElement | null) {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    if (!el) {
+      setInView(false)
+      return
+    }
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [el])
+  return inView
+}
+
 function tileLabel(image: Image, current: boolean) {
   const parts = [image.originalName]
   if (current) parts.push('on the TV now')
@@ -139,6 +154,8 @@ export function PhotosSection({
   nowPlaying,
   uploads,
 }: PhotosSectionProps) {
+  const [addTile, setAddTile] = useState<HTMLElement | null>(null)
+  const addTileInView = useInView(addTile)
   const filterName = collections.find((c) => c.id === filter)?.name
   const hiddenCount = images.filter((i) => !i.active).length
   const showChips = totalCount > 0 && (collections.length > 0 || hiddenTotal > 0 || filter === HIDDEN_FILTER)
@@ -187,6 +204,14 @@ export function PhotosSection({
   } else {
     body = (
       <ul className={grid} aria-label="Photos">
+        <li className={tile.addSlot} ref={setAddTile}>
+          <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
+            <Button appearance="ghost" className={tile.add} disabled={uploads.busy} loading={uploads.busy}>
+              <Icon size="lg">{plusGlyph}</Icon>
+              {uploads.busy ? 'Uploading…' : 'Add photos'}
+            </Button>
+          </FileTrigger>
+        </li>
         {images.map((image) => {
           const current = image.id === currentImageId
           return (
@@ -289,8 +314,8 @@ export function PhotosSection({
 
       {body}
 
-      {hasData && (
-        // Phones: a round "+" button that covers as little of the grid as possible.
+      {hasData && !addTileInView && (
+        // Phones: once the "Add photos" tile scrolls away, a round "+" keeps adding in thumb reach.
         <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
           <IconButton
             icon={plusGlyph}

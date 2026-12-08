@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { Alert, Button, Card, HStack, Icon, Spinner, Stack, Text } from '@var-ui/react'
-import { fullWidth, settings } from './admin/admin.styles'
+import { fullWidth, settings, textAction } from './admin/admin.styles'
 import {
   initialUpdatePanelState,
   updatePanelReducer,
@@ -247,7 +247,14 @@ function UpdatePanel() {
               )}
             </span>
             {!installingNow && (
-              <Button size="lg" appearance="ghost" onClick={() => void runCheck()} disabled={busy}>
+              <Button
+                size="md"
+                appearance="ghost"
+                className={textAction}
+                data-end=""
+                onClick={() => void runCheck()}
+                disabled={busy}
+              >
                 {upToDate ? 'Check again' : 'Check for updates'}
               </Button>
             )}

@@ -2,7 +2,7 @@ import { Button, Icon, Text } from '@var-ui/react'
 import { useDisplay } from '../../context/DisplayContext'
 import { useWebSocket } from '../../context/WebSocketContext'
 import { playGlyph, tvGlyph } from '../../icons'
-import { nowPlaying } from './admin.styles'
+import { nowPlaying, textAction } from './admin.styles'
 import { shortDuration } from './duration'
 
 /** What the TV shows right now, in words: "Holidays · 2 min each". */
@@ -49,7 +49,7 @@ export function NowPlayingStrip({ onOpen }: { onOpen: () => void }) {
 /** Opens the slideshow on this phone or laptop. */
 export function WatchHereButton() {
   return (
-    <Button href="/slideshow" size="lg" appearance="ghost" className={nowPlaying.watch}>
+    <Button href="/slideshow" size="md" appearance="ghost" className={textAction} data-start="">
       <Icon>{playGlyph}</Icon>
       Watch on this device
     </Button>

@@ -1,4 +1,5 @@
 import { atDarkMode } from '@var-ui/core'
+import { keyframes } from 'typestyles'
 import { media, style, t, TAB_BAR_HEIGHT } from '../../theme/typestyles'
 
 const safeLeft = 'env(safe-area-inset-left, 0px)'
@@ -44,9 +45,31 @@ export const switchRow = style('switch-row', {
   flexDirection: 'row-reverse',
   justifyContent: 'space-between',
   gap: t.space.md,
+  // Var UI's off track is a pale fill (~1.2:1 on a card) that reads as disabled; give it a 3:1 edge.
+  '&:not([data-selected]):not([data-disabled]) .var-ui-switch__track': {
+    backgroundColor: t.color.background.subtle,
+    boxShadow: `inset 0 0 0 1.5px ${t.color.text.secondary}`,
+  },
+  '&:not([data-selected]):not([data-disabled]) .var-ui-switch__thumb': {
+    backgroundColor: t.color.text.secondary,
+  },
 })
 
 export const switchText = style('switch-text', { display: 'flex', flexDirection: 'column', minWidth: 0 })
+
+/**
+ * Text-only action (Watch on this device, Check again): accent colour at body size, its label
+ * lined up with the card's text edge, still a 44px target.
+ */
+export const textAction = style('text-action', {
+  minHeight: '2.75rem',
+  paddingInline: t.space.xs,
+  color: t.color.tone.accent.foreground,
+  fontSize: t.fontSize.md,
+  fontWeight: t.fontWeight.medium,
+  '&[data-start]': { marginInlineStart: `calc(-1 * ${t.space.xs})`, alignSelf: 'flex-start' },
+  '&[data-end]': { marginInlineEnd: `calc(-1 * ${t.space.xs})` },
+})
 
 // ── App header ────────────────────────────────────────────────────────────────
 
@@ -59,6 +82,8 @@ export const header = {
     backgroundColor: `color-mix(in oklch, ${t.color.background.surface} 92%, transparent)`,
     backdropFilter: 'saturate(1.4) blur(12px)',
     borderBottom: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
+    // Phones and tablets: each tab's own title heads the page, so the brand bar only cost space.
+    [media.compact]: { display: 'none' },
   }),
   inner: style('header-inner', {
     maxWidth,
@@ -110,7 +135,7 @@ export const page = {
   root: style('page', {
     maxWidth,
     margin: '0 auto',
-    paddingTop: t.space.md,
+    paddingTop: `calc(${t.space.lg} + ${safeTop})`,
     paddingLeft: gutter(safeLeft),
     paddingRight: gutter(safeRight),
     paddingBottom: `calc(${t.space.xxl} + ${safeBottom})`,
@@ -157,6 +182,8 @@ export const page = {
       display: 'grid',
       gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
       gridTemplateAreas: '"title title title" "screen orientation appearance" "update orientation remote"',
+      // Each card keeps its own height; no blank padding to match a taller neighbour.
+      alignItems: 'start',
       gap: t.space.md,
       paddingTop: t.space.xl,
       borderTop: `${t.borderWidth.default} solid ${t.color.border.default}`,
@@ -195,6 +222,7 @@ export const connection = {
     position: 'sticky',
     top: `calc(${t.size.nav.bar} + ${safeTop})`,
     zIndex: 30,
+    [media.compact]: { top: `calc(${t.space.xs} + ${safeTop})` },
     marginBottom: t.space.md,
   }),
 }
@@ -271,6 +299,11 @@ export const tab = style('tab', {
   },
 })
 
+const fabIn = keyframes.create('frame-fab-in', {
+  from: { opacity: 0, transform: 'scale(0.6)' },
+  to: { opacity: 1, transform: 'scale(1)' },
+})
+
 export const fab = style('fab', {
   position: 'fixed',
   zIndex: 39,
@@ -280,6 +313,8 @@ export const fab = style('fab', {
   height: '3.5rem',
   boxShadow: `${t.shadow.lg}`,
   '& svg': { width: '1.5rem', height: '1.5rem' },
+  animation: `${fabIn} ${t.duration.medium} ease-out`,
+  [media.reducedMotion]: { animation: 'none' },
   [media.wide]: { display: 'none' },
 })
 
@@ -322,7 +357,6 @@ export const nowPlaying = {
     [media.wide]: { display: 'none' },
   }),
   /** "Watch on this device": a quiet text button, lined up with the card's text. */
-  watch: style('now-watch', { alignSelf: 'flex-start', marginInlineStart: `calc(-1 * ${t.space.sm})` }),
 }
 
 /**
@@ -397,6 +431,8 @@ export const tile = {
     // A page-coloured gap between photo and ring keeps the ring visible on any photo.
     '&[data-current]': {
       boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.success.background}`,
+      // Dark mode: the bright accent (as on the active tab), so the ring shows on a dark page.
+      ...atDarkMode({ boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.accent.foreground}` }),
     },
     '&[data-new]': {
       boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.info.background}`,
@@ -435,6 +471,21 @@ export const tile = {
     pointerEvents: 'none',
   }),
   badgeIcon: style('tile-badge-icon', { display: 'inline-flex', alignItems: 'center', gap: t.space.xxs }),
+  /** "Add photos" as the grid's first tile, on phones and tablets (desktop has a header button). */
+  addSlot: style('tile-add-slot', { [media.wide]: { display: 'none' } }),
+  add: style('tile-add', {
+    width: '100%',
+    height: 'auto',
+    aspectRatio: '1',
+    flexDirection: 'column',
+    gap: t.space.xs,
+    borderRadius: t.radius.lg,
+    border: `2px dashed ${t.color.tone.accent.border}`,
+    backgroundColor: t.color.tone.accent.subtleBackground,
+    color: t.color.tone.accent.foreground,
+    fontWeight: t.fontWeight.semibold,
+    whiteSpace: 'normal',
+  }),
   skeleton: style('tile-skeleton', {
     display: 'block',
     width: '100%',
@@ -555,11 +606,9 @@ export const appearanceToggle = style('appearance-toggle', {
   display: 'flex',
   width: '100%',
   '& > *': { flex: '1 1 0', minWidth: 0 },
-  ...atDarkMode({
-    '&::after': {
-      backgroundColor: `color-mix(in oklch, ${t.color.text.primary} 24%, ${t.color.background.subtle})`,
-    },
-  }),
+  // Selected segment: the same solid accent as the other choices on the page.
+  '&::after': { backgroundColor: t.color.tone.accent.background, boxShadow: 'none' },
+  '& > [data-selected], & > [data-selected]:hover': { color: t.color.tone.accent.foregroundOnBackground },
 })
 
 /** Selected look for choice grids (frame shape, time per photo): solid accent, like the chips. */
@@ -669,11 +718,11 @@ export const settings = {
   /** Software update: status on the left, a quiet "Check again" on the right. */
   statusRow: style('status-row', {
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: t.space.xs,
-    // The quiet button sits flush with the card's right edge; its label lines up with the padding.
-    '& > a, & > button': { flexShrink: 0, marginInlineEnd: `calc(-1 * ${t.space.sm})`, paddingInline: t.space.sm },
+    // Centre the 44px button on the first line of the status.
+    '& > a, & > button': { flexShrink: 0, marginBlockStart: `calc((1.5rem - 2.75rem) / 2)` },
   }),
   statusText: style('status-text', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
   okIcon: style('ok-icon', {

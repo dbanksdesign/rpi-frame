@@ -71,7 +71,7 @@ function RemoteAccess() {
   return (
     <Card
       title="Remote access"
-      description="Optional. Lets someone you trust help from anywhere, using Tailscale."
+      description="Optional. Lets someone you trust help with the frame from anywhere. Uses Tailscale, a free service."
     >
       <Stack gap="md" aria-live="polite">
         {status === null ? (
@@ -113,7 +113,7 @@ function RemoteAccess() {
         ) : (
           <div>
             <Button className={fullWidth} size="lg" appearance="outline" loading={busy} onClick={() => void connect()}>
-              Connect to Tailscale
+              Set up remote access
             </Button>
           </div>
         )}
