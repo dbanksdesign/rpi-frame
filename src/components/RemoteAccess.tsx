@@ -71,7 +71,7 @@ function RemoteAccess() {
   return (
     <Card
       title="Remote access"
-      description="Optional. Connects the frame to Tailscale so someone you share it with can help from anywhere (add photos, update it). The frame works without it."
+      description="Optional. Lets someone you trust help from anywhere, using Tailscale."
     >
       <Stack gap="md" aria-live="polite">
         {status === null ? (

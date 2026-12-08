@@ -8,6 +8,7 @@ import {
   type CheckResult,
   type StatusResult,
 } from '../update/updatePanelReducer'
+import { describeChecked } from '../update/checkedAt'
 
 const POLL_MS = 2000
 const GIVE_UP_MS = 10 * 60 * 1000
@@ -50,8 +51,6 @@ function writeTarget(tag: string | null): void {
     // storage unavailable: recovery after reload just won't work
   }
 }
-
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 function describeVersion(v: string | undefined): string {
   if (!v) return 'unknown'
@@ -215,17 +214,15 @@ function UpdatePanel() {
   const shownVersion = state.phase === 'succeeded' ? state.current : installed ?? state.current
 
   return (
-    <Card title="Software update" description={`Installed version: ${describeVersion(shownVersion)}`}>
+    <Card title="Software update" description={`Version ${describeVersion(shownVersion)}`}>
       <Stack gap="md" aria-live="polite">
         {state.phase === 'upToDate' && (
-          <Alert tone={state.message ? 'neutral' : 'success'} role="status">
-            {state.message ?? "You're up to date"}
-            {checkedAt !== null && (
-              <Text as="span" size="sm" tone="secondary">
-                {' '}
-                · Checked at {timeFormat.format(checkedAt)}
-              </Text>
-            )}
+          <Alert
+            tone={state.message ? 'neutral' : 'success'}
+            role="status"
+            title={state.message ?? 'You’re up to date'}
+          >
+            {checkedAt !== null && describeChecked(checkedAt)}
           </Alert>
         )}
 

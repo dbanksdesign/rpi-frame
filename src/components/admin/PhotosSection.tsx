@@ -1,8 +1,12 @@
-import { Alert, Badge, Button, Card, EmptyState, FileTrigger, Heading, Icon, ProgressBar, Select, Skeleton, Text } from '@var-ui/react'
+import type { ReactNode } from 'react'
+import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, ProgressBar, Skeleton, Text } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { photosGlyph, plusGlyph } from '../../icons'
-import { fab, grid, optionRow, page, tile, upload } from './admin.styles'
+import { fab, filterChips, grid, page, tile, upload } from './admin.styles'
 import type { UploadItem } from './useUploader'
+
+/** Filter value for photos hidden from the slideshow (collection ids are UUIDs, so no clash). */
+export const HIDDEN_FILTER = '__hidden'
 
 export const ACCEPT = 'image/jpeg,image/png,image/gif,image/webp'
 
@@ -99,6 +103,8 @@ interface PhotosSectionProps {
   hasData: boolean
   images: Image[]
   totalCount: number
+  /** Hidden photos in the whole library, whatever the filter. */
+  hiddenTotal: number
   collections: Collection[]
   filter: string
   onFilterChange: (value: string) => void
@@ -106,6 +112,8 @@ interface PhotosSectionProps {
   newIds: ReadonlySet<string>
   pendingIds: ReadonlySet<string>
   onOpen: (image: Image) => void
+  /** Phone-only glance at what the TV is showing. */
+  nowPlaying?: ReactNode
   uploads: { items: UploadItem[]; busy: boolean; start: (files: File[]) => void; retryFailed: () => void; clear: () => void }
 }
 
@@ -120,6 +128,7 @@ export function PhotosSection({
   hasData,
   images,
   totalCount,
+  hiddenTotal,
   collections,
   filter,
   onFilterChange,
@@ -127,10 +136,12 @@ export function PhotosSection({
   newIds,
   pendingIds,
   onOpen,
+  nowPlaying,
   uploads,
 }: PhotosSectionProps) {
   const filterName = collections.find((c) => c.id === filter)?.name
   const hiddenCount = images.filter((i) => !i.active).length
+  const showChips = totalCount > 0 && (collections.length > 0 || hiddenTotal > 0 || filter === HIDDEN_FILTER)
 
   let body
   if (!hasData) {
@@ -159,8 +170,12 @@ export function PhotosSection({
       <Card>
         <EmptyState
           icon={<Icon size="lg">{photosGlyph}</Icon>}
-          title={`No photos in “${filterName ?? 'this collection'}” yet`}
-          description="Tap a photo, then tick this collection to add it."
+          title={filter === HIDDEN_FILTER ? 'No hidden photos' : `No photos in “${filterName ?? 'this collection'}” yet`}
+          description={
+            filter === HIDDEN_FILTER
+              ? 'Every photo is in the slideshow.'
+              : 'Tap a photo, then tick this collection to add it.'
+          }
           action={
             <Button size="lg" appearance="outline" onClick={() => onFilterChange('')}>
               Show all photos
@@ -223,9 +238,6 @@ export function PhotosSection({
                     </Badge>
                   </span>
                 )}
-                <span className={tile.more} aria-hidden="true">
-                  <Icon name="moreHorizontal" size="sm" />
-                </span>
               </button>
             </li>
           )
@@ -257,15 +269,18 @@ export function PhotosSection({
         <AddPhotosButton onFiles={uploads.start} busy={uploads.busy} className={page.wideOnly} />
       </div>
 
-      {collections.length > 0 && totalCount > 0 && (
-        <Select
-          renderOption={(option) => <span className={optionRow}>{option.label}</span>}
-          label="Show"
+      {nowPlaying}
+
+      {showChips && (
+        <ChipGroup
+          aria-label="Filter photos"
+          className={filterChips}
           value={filter}
-          onValueChange={(value) => onFilterChange(typeof value === 'string' ? value : '')}
+          onValueChange={(value) => onFilterChange(value ?? '')}
           options={[
-            { value: '', label: 'All photos' },
+            { value: '', label: 'All' },
             ...collections.map((c) => ({ value: c.id, label: c.name })),
+            ...(hiddenTotal > 0 || filter === HIDDEN_FILTER ? [{ value: HIDDEN_FILTER, label: `Hidden (${hiddenTotal})` }] : []),
           ]}
         />
       )}

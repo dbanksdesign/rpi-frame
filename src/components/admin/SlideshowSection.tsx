@@ -22,6 +22,7 @@ import { folderGlyph, plusGlyph } from '../../icons'
 import { fullWidth, optionRow, page, settings } from './admin.styles'
 import { api, errorMessage, jsonInit } from './api'
 import { DURATION_PRESETS, describeDuration, fromMs, toMs, validateDuration, type TimeUnit } from './duration'
+import { NowPlayingSummary, WatchHereButton } from './NowPlaying'
 import { Sheet } from './Sheet'
 import { dismissTopic, notify, NOT_CONNECTED } from './notify'
 
@@ -52,12 +53,13 @@ function PlayingCard() {
   }
 
   return (
-    <Card title="What’s playing">
+    <Card title="What’s playing" titleEnd={<WatchHereButton />}>
+      <NowPlayingSummary />
       <div className={settings.fieldRow}>
         <Select
           renderOption={(option) => <span className={optionRow}>{option.label}</span>}
           size="lg"
-          label="Show photos from"
+          label="Show on the TV"
           value={activeId}
           onValueChange={(value) => choose(typeof value === 'string' ? value : '')}
           options={[

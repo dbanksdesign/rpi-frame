@@ -1,3 +1,4 @@
+import { atDarkMode } from '@var-ui/core'
 import { media, style, t, TAB_BAR_HEIGHT } from '../../theme/typestyles'
 
 const safeLeft = 'env(safe-area-inset-left, 0px)'
@@ -36,6 +37,16 @@ export const switchTarget = style('switch-target', {
   alignItems: 'center',
   color: t.color.text.primary,
 })
+
+/** A settings row: label and hint on the left, the switch on the right; the whole row toggles. */
+export const switchRow = style('switch-row', {
+  width: '100%',
+  flexDirection: 'row-reverse',
+  justifyContent: 'space-between',
+  gap: t.space.md,
+})
+
+export const switchText = style('switch-text', { display: 'flex', flexDirection: 'column', minWidth: 0 })
 
 // ── App header ────────────────────────────────────────────────────────────────
 
@@ -110,22 +121,17 @@ export const page = {
     [media.wide]: { paddingTop: t.space.xl },
   }),
   layout: style('layout', {
-    // Phones and tablets show one column; keep it readable on a tablet instead of stretching.
+    // Phones and tablets show one section at a time; keep it readable on a tablet.
     [media.compact]: { maxWidth: '44rem', margin: '0 auto' },
     [media.tablet]: { maxWidth: '58rem' },
+    // Desktop: photos beside the slideshow controls, frame settings in a full-width row below.
     [media.wide]: {
       display: 'grid',
-      gridTemplateColumns: 'minmax(0, 1fr) 23rem',
-      gap: t.space.xl,
+      gridTemplateColumns: 'minmax(0, 1fr) 24rem',
+      gridTemplateAreas: '"photos slideshow" "frame frame"',
+      columnGap: t.space.xl,
+      rowGap: t.space.xxl,
       alignItems: 'start',
-    },
-  }),
-  aside: style('layout-aside', {
-    [media.compact]: { display: 'contents' },
-    [media.wide]: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: t.space.xl,
     },
   }),
   panel: style('panel', {
@@ -138,15 +144,24 @@ export const page = {
       '&:not([data-current])': { display: 'none' },
     },
   }),
-  /** Slideshow and Frame sections: on a tablet, cards sit in two columns under the heading. */
+  /** Slideshow and Frame sections: one centred column on a tablet, like a settings page. */
   settingsPanel: style('settings-panel', {
-    [media.tablet]: {
-      '&[data-current]': {
-        display: 'grid',
-        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-        alignItems: 'start',
-      },
-      '& > h2, & > [aria-busy]': { gridColumn: '1 / -1' },
+    [media.tablet]: { width: '100%', maxWidth: '40rem', marginInline: 'auto' },
+  }),
+  photosArea: style('photos-area', { [media.wide]: { gridArea: 'photos' } }),
+  slideshowArea: style('slideshow-area', { [media.wide]: { gridArea: 'slideshow' } }),
+  /** Desktop: the frame's cards sit three across under their heading. */
+  frameArea: style('frame-area', {
+    // Balanced columns, so cards of different heights don't leave holes.
+    [media.wide]: {
+      gridArea: 'frame',
+      display: 'block',
+      columns: 3,
+      columnGap: t.space.md,
+      paddingTop: t.space.xl,
+      borderTop: `${t.borderWidth.default} solid ${t.color.border.default}`,
+      '& > *': { breakInside: 'avoid', marginBottom: t.space.md },
+      '& > h2': { columnSpan: 'all' },
     },
   }),
   sectionHeader: style('section-header', {
@@ -198,7 +213,7 @@ export const tabBar = style('tab-bar', {
 /** The tab row inside the bar; kept narrow on tablets so tabs don't drift apart. */
 export const tabList = style('tab-list', {
   display: 'flex',
-  maxWidth: '32rem',
+  maxWidth: '40rem',
   margin: '0 auto',
 })
 
@@ -248,6 +263,84 @@ export const fab = style('fab', {
   [media.wide]: { display: 'none' },
 })
 
+// ── What's on the TV ──────────────────────────────────────────────────────────
+
+const nowThumb = style('now-thumb', {
+  display: 'grid',
+  placeItems: 'center',
+  flexShrink: 0,
+  width: '3rem',
+  height: '3rem',
+  borderRadius: t.radius.md,
+  overflow: 'hidden',
+  backgroundColor: t.color.background.subtle,
+  color: t.color.text.secondary,
+  '& > img': { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
+  '&[data-off] > img': { filter: 'grayscale(1) brightness(0.5)' },
+})
+
+export const nowPlaying = {
+  thumb: nowThumb,
+  text: style('now-text', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
+  /** Tappable row on the phone's Photos tab. */
+  strip: style('now-strip', {
+    display: 'flex',
+    alignItems: 'center',
+    gap: t.space.sm,
+    width: '100%',
+    padding: t.space.xs,
+    paddingRight: t.space.sm,
+    border: `${t.borderWidth.default} solid ${t.color.border.default}`,
+    borderRadius: t.radius.lg,
+    backgroundColor: t.color.background.surface,
+    color: t.color.text.primary,
+    font: 'inherit',
+    textAlign: 'start',
+    cursor: 'pointer',
+    '& > svg, & > [data-icon]': { color: t.color.text.secondary, flexShrink: 0 },
+    '&:focus-visible': { outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`, outlineOffset: '2px' },
+    [media.wide]: { display: 'none' },
+  }),
+  summary: style('now-summary', {
+    display: 'flex',
+    alignItems: 'center',
+    gap: t.space.sm,
+    paddingBottom: t.space.md,
+    marginBottom: t.space.xs,
+    borderBottom: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
+    [`& .${nowThumb}`]: { width: '3.5rem', height: '3.5rem' },
+  }),
+}
+
+/**
+ * Photo filter chips: one scrolling row on phones (no wrapping into a second line), 44px tall
+ * on touch screens. Var UI's chips are 28px, sized for pointer use.
+ */
+export const filterChips = style('filter-chips', {
+  display: 'flex',
+  gap: t.space.xs,
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+  marginInline: `calc(-1 * ${t.space.md})`,
+  paddingInline: t.space.md,
+  // Var UI's neutral chip looks the same selected or not, so draw the selection here.
+  '& > *': {
+    flexShrink: 0,
+    border: 'none',
+    backgroundColor: 'transparent',
+    boxShadow: `inset 0 0 0 ${t.borderWidth.default} ${t.color.border.default}`,
+    color: t.color.text.primary,
+  },
+  '& > [data-selected]': {
+    backgroundColor: t.color.tone.accent.subtleBackground,
+    boxShadow: `inset 0 0 0 1.5px ${t.color.tone.accent.foreground}`,
+    color: t.color.tone.accent.foreground,
+    fontWeight: t.fontWeight.semibold,
+  },
+  [media.touch]: { '& > *': { minHeight: '2.75rem', paddingInline: t.space.md } },
+  [media.wide]: { flexWrap: 'wrap', overflowX: 'visible', marginInline: 0, paddingInline: 0 },
+})
+
 // ── Photo grid ────────────────────────────────────────────────────────────────
 
 export const grid = style('photo-grid', {
@@ -284,13 +377,14 @@ export const tile = {
     // green is too close to the "On TV" green), so focus stays visible on every tile.
     '&:focus-visible': {
       outline: `3px solid ${t.color.text.primary}`,
-      outlineOffset: '5px',
+      outlineOffset: '7px',
     },
+    // A page-coloured gap between photo and ring keeps the ring visible on any photo.
     '&[data-current]': {
-      boxShadow: `0 0 0 3px ${t.color.tone.success.background}`,
+      boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.success.background}`,
     },
     '&[data-new]': {
-      boxShadow: `0 0 0 3px ${t.color.tone.info.background}`,
+      boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.info.background}`,
     },
     '&[data-pending]': { opacity: 0.6, pointerEvents: 'none' },
   }),
@@ -326,19 +420,6 @@ export const tile = {
     pointerEvents: 'none',
   }),
   badgeIcon: style('tile-badge-icon', { display: 'inline-flex', alignItems: 'center', gap: t.space.xxs }),
-  more: style('tile-more', {
-    position: 'absolute',
-    right: t.space.xxs,
-    bottom: t.space.xxs,
-    display: 'grid',
-    placeItems: 'center',
-    width: '1.75rem',
-    height: '1.75rem',
-    borderRadius: t.radius.full,
-    backgroundColor: 'rgb(0 0 0 / 0.55)',
-    color: '#fff',
-    pointerEvents: 'none',
-  }),
   skeleton: style('tile-skeleton', {
     display: 'block',
     width: '100%',
@@ -360,13 +441,15 @@ export const sheet = {
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   }),
+  // The photo at its own shape, centred, with no letterbox bars around it.
+  previewFrame: style('sheet-preview-frame', { display: 'flex', justifyContent: 'center' }),
   preview: style('sheet-preview', {
     display: 'block',
-    width: '100%',
-    height: 'min(30dvh, 16rem)',
-    objectFit: 'contain',
+    maxWidth: '100%',
+    maxHeight: 'min(32dvh, 18rem)',
+    width: 'auto',
+    height: 'auto',
     borderRadius: t.radius.lg,
-    backgroundColor: t.color.background.subtle,
   }),
   previewHidden: style('sheet-preview-hidden', { opacity: 0.5, filter: 'grayscale(1)' }),
   meta: style('sheet-meta', { display: 'flex', flexDirection: 'column', gap: t.space.xxs, minWidth: 0 }),
@@ -384,33 +467,33 @@ export const sheet = {
     gap: t.space.lg,
     paddingBottom: `calc(${t.space.md} + ${safeBottom})`,
   }),
-  // Collection membership: full-width toggle rows with a checkbox-like mark.
+  // Collection membership: one checkbox row per collection.
   collections: style('sheet-collections', {
     display: 'flex',
     flexDirection: 'column',
     gap: t.space.xs,
     width: '100%',
   }),
+  /** One collection: a full-width 48px checkbox row, tinted while ticked. */
   collectionItem: style('sheet-collection-item', {
-    justifyContent: 'flex-start',
-    gap: t.space.sm,
     width: '100%',
-    // The group joins its items edge to edge; give each row its own rounded box.
+    minHeight: '3rem',
+    paddingInline: t.space.md,
+    gap: t.space.sm,
+    alignItems: 'center',
     borderRadius: t.radius.md,
-  }),
-  collectionCheck: style('sheet-collection-check', {
-    display: 'grid',
-    placeItems: 'center',
-    flexShrink: 0,
-    width: '1.25rem',
-    height: '1.25rem',
-    borderRadius: t.radius.sm,
-    border: `${t.borderWidth.thick} solid ${t.color.border.strong}`,
-    '&[data-checked]': {
-      borderColor: t.color.tone.accent.background,
-      backgroundColor: t.color.tone.accent.background,
-      color: t.color.tone.accent.foregroundOnBackground,
+    border: `${t.borderWidth.default} solid ${t.color.border.default}`,
+    color: t.color.text.primary,
+    cursor: 'pointer',
+    '&:has(input:checked)': {
+      borderColor: t.color.tone.accent.border,
+      backgroundColor: t.color.tone.accent.subtleBackground,
     },
+  }),
+  /** Delete sits apart at the bottom, quiet until it's needed. */
+  footer: style('sheet-footer', {
+    paddingTop: t.space.sm,
+    borderTop: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
   }),
   confirmPreview: style('confirm-preview', {
     display: 'block',
@@ -448,6 +531,69 @@ export const upload = {
   actions: style('upload-actions', { display: 'flex', gap: t.space.xs, flexWrap: 'wrap', marginTop: t.space.sm }),
 }
 
+/**
+ * ColorModeToggle fills its card. It renders a SegmentedControl but doesn't pass `fullWidth`
+ * through, so mirror that variant here. In dark mode the selected segment gets a lighter plate
+ * so the choice reads at a glance.
+ */
+export const appearanceToggle = style('appearance-toggle', {
+  display: 'flex',
+  width: '100%',
+  '& > *': { flex: '1 1 0', minWidth: 0 },
+  ...atDarkMode({
+    '&::after': {
+      backgroundColor: `color-mix(in oklch, ${t.color.text.primary} 24%, ${t.color.background.subtle})`,
+    },
+  }),
+})
+
+/**
+ * Selected look for choice grids (orientation, time per photo): a tinted outline rather than a
+ * solid fill, so the solid accent stays reserved for primary buttons.
+ */
+const tintedSelection = {
+  '&[aria-pressed="true"], &[data-selected]': {
+    backgroundColor: t.color.tone.accent.subtleBackground,
+    borderColor: t.color.tone.accent.foreground,
+    boxShadow: `inset 0 0 0 1px ${t.color.tone.accent.foreground}`,
+    color: t.color.tone.accent.foreground,
+    fontWeight: t.fontWeight.semibold,
+  },
+}
+
+// ── Screen orientation ────────────────────────────────────────────────────────
+
+export const orientation = {
+  group: style('orientation-group', {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: t.space.xs,
+    width: '100%',
+  }),
+  item: style('orientation-item', {
+    width: '100%',
+    minWidth: 0,
+    height: 'auto',
+    minHeight: '5.5rem',
+    marginInlineStart: 0,
+    marginBlockStart: 0,
+    flexDirection: 'column',
+    gap: t.space.xxs,
+    paddingBlock: t.space.sm,
+    borderRadius: t.radius.md,
+    fontSize: t.fontSize.sm,
+    whiteSpace: 'nowrap',
+    ...tintedSelection,
+  }),
+  glyph: style('orientation-glyph', {
+    width: '2rem',
+    height: '2rem',
+    flexShrink: 0,
+    transition: `transform ${t.duration.medium} ease`,
+    [media.reducedMotion]: { transition: 'none' },
+  }),
+}
+
 // ── Settings ──────────────────────────────────────────────────────────────────
 
 export const settings = {
@@ -460,9 +606,14 @@ export const settings = {
   preset: style('duration-preset', {
     width: '100%',
     minWidth: 0,
+    // The outline group joins items with -1px margins; in a grid that shifts rows out of line.
+    marginInlineStart: 0,
+    marginBlockStart: 0,
     paddingInline: t.space.xxs,
     whiteSpace: 'nowrap',
+    fontSize: t.fontSize.md,
     borderRadius: t.radius.md,
+    ...tintedSelection,
   }),
   skeletonField: style('skeleton-field', { display: 'block', width: '100%', height: t.size.control.lg }),
   skeletonLine: style('skeleton-line', { display: 'block', width: '70%', height: '1rem' }),

@@ -1,15 +1,36 @@
 import { useEffect, useState } from 'react'
-import { Alert, Card, HStack, Select, Spinner } from '@var-ui/react'
-import { fullWidth, settings } from './admin/admin.styles'
+import { Alert, Card, HStack, Spinner, Text, ToggleGroup } from '@var-ui/react'
+import { orientation, settings } from './admin/admin.styles'
 import { api, errorMessage, jsonInit } from './admin/api'
 
-// xrandr rotations (server/display/rotation.ts). The panel is natively landscape.
+// xrandr rotations (server/display/rotation.ts). The panel is natively landscape. Each choice
+// shows the screen as it hangs: the thick edge is the panel's own bottom edge, so "left" (the
+// panel turned clockwise) has it on the left.
 const OPTIONS = [
-  { value: 'normal', label: 'Landscape' },
-  { value: 'left', label: 'Portrait' },
-  { value: 'right', label: 'Portrait (turned the other way)' },
-  { value: 'inverted', label: 'Landscape (upside down)' },
+  { value: 'normal', label: 'Landscape', turn: 0 },
+  { value: 'left', label: 'Portrait', turn: 90 },
+  { value: 'right', label: 'Portrait, flipped', turn: -90 },
+  { value: 'inverted', label: 'Upside down', turn: 180 },
 ]
+
+function ScreenShape({ turn }: { turn: number }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      className={orientation.glyph}
+      style={{ transform: `rotate(${turn}deg)` }}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3" y="7" width="26" height="18" rx="2" />
+      <path d="M5 22.5h22" strokeWidth={3} />
+    </svg>
+  )
+}
 
 /** "Screen orientation" setting: rotates the frame's screen right away and keeps it across reboots. */
 function ScreenOrientation() {
@@ -53,22 +74,34 @@ function ScreenOrientation() {
   return (
     <Card
       title="Screen orientation"
-      description="How the frame hangs. The screen turns right away; if the picture ends up upside down, pick the other option of the same shape."
+      titleEnd={saving ? <Spinner size="sm" label="Turning the screen" /> : undefined}
+      description="Match how the frame hangs. Picture upside down? Pick the other one of that shape."
     >
       <div className={settings.fieldRow}>
-        <HStack gap="sm" align="center">
-          <Select
-            className={fullWidth}
-            size="lg"
+        {rotation === null ? (
+          <HStack gap="xs" align="center">
+            <Spinner size="sm" label="" />
+            <Text size="sm" tone="secondary">Checking…</Text>
+          </HStack>
+        ) : (
+          <ToggleGroup
             aria-label="Screen orientation"
+            required
+            appearance="outline"
+            size="lg"
             value={rotation}
-            onValueChange={(value) => void change(typeof value === 'string' ? value : null)}
-            options={OPTIONS}
-            disabled={rotation === null || saving}
-            placeholder="Checking…"
-          />
-          {saving && <Spinner size="sm" label="Turning the screen" />}
-        </HStack>
+            disabled={saving}
+            onValueChange={(value) => void change(value)}
+            className={orientation.group}
+          >
+            {OPTIONS.map((o) => (
+              <ToggleGroup.Item key={o.value} value={o.value} className={orientation.item}>
+                <ScreenShape turn={o.turn} />
+                {o.label}
+              </ToggleGroup.Item>
+            ))}
+          </ToggleGroup>
+        )}
         {message && (
           <Alert tone={message.tone} role={message.tone === 'danger' ? 'alert' : 'status'}>
             {message.text}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertDialog, Button, Icon, Stack, Text, ToggleGroup } from '@var-ui/react'
+import { AlertDialog, Button, Checkbox, Icon, Stack, Text } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { playGlyph, trashGlyph } from '../../icons'
 import { cx } from 'typestyles'
@@ -25,6 +25,10 @@ function addedOn(iso: string) {
   return Number.isNaN(date.getTime()) ? null : `Added ${dateFormat.format(date)}`
 }
 
+function toggle(ids: string[], id: string, on: boolean) {
+  return on ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((x) => x !== id)
+}
+
 /** Everything you can do to one photo, in a sheet that opens from its tile. */
 export function PhotoSheet({
   image,
@@ -44,15 +48,17 @@ export function PhotoSheet({
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange} title={image.originalName}>
-        <img
-          src={image.path}
-          alt={image.originalName}
-          className={cx(sheet.preview, !image.active && sheet.previewHidden)}
-        />
+      <Sheet open={open} onOpenChange={onOpenChange} title={added ?? 'Photo'}>
+        <div className={sheet.previewFrame}>
+          <img
+            src={image.path}
+            alt={image.originalName}
+            className={cx(sheet.preview, !image.active && sheet.previewHidden)}
+          />
+        </div>
         <div className={sheet.meta}>
-          <Text size="sm" tone="secondary">
-            {[added, isCurrent ? 'On the TV now' : !image.active ? 'Hidden from the slideshow' : null]
+          <Text size="sm" tone="secondary" className={sheet.name}>
+            {[image.originalName, isCurrent ? 'On the TV now' : !image.active ? 'Hidden from the slideshow' : null]
               .filter(Boolean)
               .join(' · ')}
           </Text>
@@ -92,28 +98,22 @@ export function PhotoSheet({
             <Text size="sm" weight="medium" id="photo-collections-label">
               Collections
             </Text>
-            <ToggleGroup
-              multiple
-              orientation="vertical"
-              appearance="outline"
-              size="lg"
-              aria-labelledby="photo-collections-label"
-              value={image.collectionIds ?? []}
-              onValueChange={(ids) => onSetCollections(image, ids)}
-              className={sheet.collections}
-            >
+            <div role="group" aria-labelledby="photo-collections-label" className={sheet.collections}>
               {collections.map((c) => {
-                const inIt = image.collectionIds?.includes(c.id) ?? false
+                const ids = image.collectionIds ?? []
                 return (
-                  <ToggleGroup.Item key={c.id} value={c.id} className={sheet.collectionItem}>
-                    <span className={sheet.collectionCheck} data-checked={inIt || undefined} aria-hidden="true">
-                      {inIt && <Icon name="check" size="sm" />}
-                    </span>
+                  <Checkbox
+                    key={c.id}
+                    size="lg"
+                    className={sheet.collectionItem}
+                    checked={ids.includes(c.id)}
+                    onCheckedChange={(on) => onSetCollections(image, toggle(ids, c.id, on))}
+                  >
                     {c.name}
-                  </ToggleGroup.Item>
+                  </Checkbox>
                 )
               })}
-            </ToggleGroup>
+            </div>
           </div>
         ) : (
           <div className={settings.fieldRow}>
@@ -126,10 +126,12 @@ export function PhotoSheet({
           </div>
         )}
 
-        <Button size="lg" tone="danger" appearance="outline" className={fullWidth} onClick={() => setConfirmOpen(true)}>
-          <Icon>{trashGlyph}</Icon>
-          Delete photo
-        </Button>
+        <div className={sheet.footer}>
+          <Button size="lg" tone="danger" appearance="ghost" className={fullWidth} onClick={() => setConfirmOpen(true)}>
+            <Icon>{trashGlyph}</Icon>
+            Delete photo
+          </Button>
+        </div>
       </Sheet>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

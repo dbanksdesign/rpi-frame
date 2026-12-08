@@ -9,8 +9,9 @@ import { notify, NOT_CONNECTED } from './admin/notify'
 import { WIDE_QUERY } from './admin/Sheet'
 import { api, errorMessage } from './admin/api'
 import { FrameSection } from './admin/FrameSection'
+import { NowPlayingStrip } from './admin/NowPlaying'
 import { PhotoSheet } from './admin/PhotoSheet'
-import { PhotosSection } from './admin/PhotosSection'
+import { HIDDEN_FILTER, PhotosSection } from './admin/PhotosSection'
 import { SlideshowSection } from './admin/SlideshowSection'
 import { useUploader, type UploadSummary } from './admin/useUploader'
 
@@ -120,7 +121,7 @@ function Admin() {
 
   // Unknown filter (collection deleted elsewhere) falls back to all photos.
   useEffect(() => {
-    if (filter && !collections.some((c) => c.id === filter)) setFilter('')
+    if (filter && filter !== HIDDEN_FILTER && !collections.some((c) => c.id === filter)) setFilter('')
   }, [collections, filter])
 
   const library = useMemo(
@@ -136,7 +137,12 @@ function Admin() {
         .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)),
     [images, deletedIds, activeOverrides, collectionOverrides],
   )
-  const shown = filter ? library.filter((img) => img.collectionIds.includes(filter)) : library
+  const shown =
+    filter === HIDDEN_FILTER
+      ? library.filter((img) => !img.active)
+      : filter
+        ? library.filter((img) => img.collectionIds.includes(filter))
+        : library
   const openImage = library.find((img) => img.id === openId) ?? null
 
   const onUploadsFinished = useCallback(({ done, failed }: UploadSummary) => {
@@ -240,8 +246,9 @@ function Admin() {
   }
 
   // Phones show one section at a time as tab panels; desktop shows them all as plain sections.
+  const areas: Record<Tab, string> = { photos: page.photosArea, slideshow: page.slideshowArea, frame: page.frameArea }
   const panel = (name: Tab) => {
-    const className = cx(page.panel, name !== 'photos' && page.settingsPanel)
+    const className = cx(page.panel, areas[name], name !== 'photos' && page.settingsPanel)
     return wide
       ? { id: name, className, 'aria-labelledby': `${name}-heading` }
       : {
@@ -263,6 +270,7 @@ function Admin() {
             hasData={hasData}
             images={shown}
             totalCount={library.length}
+            hiddenTotal={library.filter((img) => !img.active).length}
             collections={collections}
             filter={filter}
             onFilterChange={setFilter}
@@ -270,17 +278,16 @@ function Admin() {
             newIds={newIds}
             pendingIds={pendingIds}
             onOpen={openPhoto}
+            nowPlaying={<NowPlayingStrip onOpen={() => setTab('slideshow')} />}
             uploads={{ ...uploader, start: startUpload }}
           />
         </section>
-        <div className={page.aside}>
-          <section {...panel('slideshow')}>
-            <SlideshowSection />
-          </section>
-          <section {...panel('frame')}>
-            <FrameSection />
-          </section>
-        </div>
+        <section {...panel('slideshow')}>
+          <SlideshowSection />
+        </section>
+        <section {...panel('frame')}>
+          <FrameSection />
+        </section>
       </div>
 
       <PhotoSheet

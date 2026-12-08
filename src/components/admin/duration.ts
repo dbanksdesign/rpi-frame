@@ -32,6 +32,14 @@ export function describeDuration(ms: number) {
   return `${value} ${value === 1 ? singular : unit}`
 }
 
+const SHORT_UNIT: Record<TimeUnit, string> = { seconds: 's', minutes: 'min', hours: 'hr' }
+
+/** "2 min", "1 hr", "45 s" (non-breaking space), for tight spots. */
+export function shortDuration(ms: number) {
+  const { value, unit } = fromMs(ms)
+  return `${value}\u00a0${SHORT_UNIT[unit]}`
+}
+
 /** Shortest time per photo: anything quicker is a flicker, not a slideshow. */
 export const MIN_DURATION_MS = 5000
 

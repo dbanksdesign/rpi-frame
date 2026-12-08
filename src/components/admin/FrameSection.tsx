@@ -3,33 +3,41 @@ import { useDisplay } from '../../context/DisplayContext'
 import RemoteAccess from '../RemoteAccess'
 import ScreenOrientation from '../ScreenOrientation'
 import UpdatePanel from '../UpdatePanel'
-import { settings, sheet, switchTarget } from './admin.styles'
+import { cx } from 'typestyles'
+import { appearanceToggle, settings, switchRow, switchTarget, switchText } from './admin.styles'
 
 function ScreenCard() {
   const { isOn, pending, error, setPower, clearError } = useDisplay()
   const known = isOn !== null
-  const state = !known ? 'Checking…' : pending ? (isOn ? 'Turning off…' : 'Turning on…') : isOn ? 'On' : 'Off'
+  const hint = !known
+    ? 'Checking…'
+    : pending
+      ? isOn
+        ? 'Turning off…'
+        : 'Turning on…'
+      : isOn
+        ? 'Turn off at night, no unplugging.'
+        : 'Off. Photos carry on when it’s back.'
 
   return (
-    <Card title="TV screen" description="Turn the screen off at night without unplugging the frame.">
+    <Card title="TV screen" titleEnd={pending ? <Spinner size="sm" label="" /> : undefined}>
       <div className={settings.fieldRow}>
-        <div className={sheet.row}>
-          <Switch
-            size="lg"
-            className={switchTarget}
-            checked={isOn ?? false}
-            disabled={!known || pending}
-            onCheckedChange={(on) => void setPower(on)}
-            aria-describedby="screen-state"
-          >
-            Screen power
-          </Switch>
-          <span id="screen-state" aria-live="polite">
-            <Text as="span" size="sm" tone={isOn === false ? 'secondary' : 'primary'} weight="medium">
-              {pending && <Spinner size="sm" label="" />} {state}
+        <Switch
+          size="lg"
+          className={cx(switchTarget, switchRow)}
+          checked={isOn ?? false}
+          disabled={!known || pending}
+          onCheckedChange={(on) => void setPower(on)}
+        >
+          <span className={switchText}>
+            <Text as="span" weight="medium">
+              Screen on
+            </Text>
+            <Text as="span" size="sm" tone="secondary" aria-live="polite">
+              {hint}
             </Text>
           </span>
-        </div>
+        </Switch>
         {error && (
           <Alert tone="danger" role="alert" title="Screen didn’t change">
             {error}
@@ -50,8 +58,14 @@ function ScreenCard() {
 
 function AppearanceCard() {
   return (
-    <Card title="Appearance" description="How this page looks on your phone. The TV isn’t affected.">
-      <ColorModeToggle appearance="iconsAndLabels" includeSystem size="lg" aria-label="Colour scheme" />
+    <Card title="Appearance" description="For this page only. The TV isn’t affected.">
+      <ColorModeToggle
+        appearance="iconsAndLabels"
+        includeSystem
+        size="lg"
+        aria-label="Colour scheme"
+        className={appearanceToggle}
+      />
     </Card>
   )
 }
@@ -64,9 +78,9 @@ export function FrameSection() {
       </Heading>
       <ScreenCard />
       <ScreenOrientation />
+      <AppearanceCard />
       <UpdatePanel />
       <RemoteAccess />
-      <AppearanceCard />
     </>
   )
 }

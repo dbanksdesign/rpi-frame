@@ -9,7 +9,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { useSetupState } from './setup/useSetupState'
 import { useVersionReload } from './update/useVersionReload'
 import { COLOR_MODE } from './theme/colorModeConfig'
-import { frameGlyph, playGlyph } from './icons'
+import { frameGlyph } from './icons'
 import { header, page, toastRegion } from './components/admin/admin.styles'
 import { displayBlanket, offlineBanner, slideshowExit } from './components/tv.styles'
 import { COMPACT_QUERY } from './theme/typestyles'
@@ -29,12 +29,6 @@ function AdminHeader() {
             <Icon size="md">{frameGlyph}</Icon>
           </span>
           <h1 className={header.title}>Photo Frame</h1>
-        </div>
-        <div className={header.actions}>
-          <Button href="/slideshow" size="md" appearance="outline">
-            <Icon>{playGlyph}</Icon>
-            Play slideshow
-          </Button>
         </div>
       </div>
     </header>

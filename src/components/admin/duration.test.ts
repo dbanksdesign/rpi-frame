@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeDuration, fromMs, toMs, validateDuration } from './duration'
+import { describeDuration, fromMs, shortDuration, toMs, validateDuration } from './duration'
 
 describe('duration helpers', () => {
   it('picks the largest whole unit', () => {
@@ -17,6 +17,12 @@ describe('duration helpers', () => {
     expect(describeDuration(60_000)).toBe('1 minute')
     expect(describeDuration(3_600_000 * 3)).toBe('3 hours')
     expect(describeDuration(10_000)).toBe('10 seconds')
+  })
+
+  it('abbreviates durations for tight spots', () => {
+    expect(shortDuration(120_000)).toBe('2\u00a0min')
+    expect(shortDuration(3_600_000)).toBe('1\u00a0hr')
+    expect(shortDuration(45_000)).toBe('45\u00a0s')
   })
 
   it('validates the custom field inline', () => {
