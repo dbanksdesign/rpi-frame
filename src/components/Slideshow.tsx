@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useWebSocket } from '../context/WebSocketContext'
 import { slideFit } from './slideFit'
-import './Slideshow.css'
+import { slideshow as s } from './frame.styles'
 
 const screenAspect = () => window.innerWidth / window.innerHeight
 
@@ -118,18 +118,18 @@ function Slideshow({ onShowNav }: SlideshowProps) {
 
   if (!connected) {
     return (
-      <div className="slideshow-container">
-        <div className="slideshow-message">Connecting...</div>
+      <div className={s.container}>
+        <div className={s.message}>Connecting...</div>
       </div>
     )
   }
 
   if (activeImages.length === 0) {
     return (
-      <div className="slideshow-container">
-        <div className="slideshow-message">
+      <div className={s.container}>
+        <div className={s.message}>
           No active images to display
-          <p className="slideshow-hint">
+          <p className={s.hint}>
             Switch to "Manage Photos" to upload images
           </p>
         </div>
@@ -151,17 +151,18 @@ function Slideshow({ onShowNav }: SlideshowProps) {
   ])
 
   return (
-    <div className="slideshow-container">
+    <div className={s.container}>
       {activeImages.map((image, index) => {
         if (!visibleIndexes.has(index)) return null
         const fit = slideFit(imageRatios[image.id] ?? 0, screenRatio)
         return (
           <div
             key={image.id}
-            className={`slideshow-image ${index === safeIndex ? 'active' : ''}`}
+            className={s.image}
+            data-active={index === safeIndex || undefined}
           >
             <img
-              className={fit === 'contain' ? 'fit-contain' : undefined}
+              data-fit={fit}
               src={image.path}
               alt={image.originalName}
               onLoad={(e) => {
@@ -173,7 +174,7 @@ function Slideshow({ onShowNav }: SlideshowProps) {
             />
             {/* After the photo, so the photo's element is never re-created when the fit changes. */}
             {fit === 'contain' && (
-              <img className="slideshow-backdrop" src={image.path} alt="" aria-hidden="true" />
+              <img data-backdrop src={image.path} alt="" aria-hidden="true" />
             )}
           </div>
         )

@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import { Alert, Box, Loader, Stack, Text, Title } from '@mantine/core'
+import { cx } from 'typestyles'
 import { QRCodeSVG } from 'qrcode.react'
 import type { SetupState } from '../setup/types'
 import type { Screen } from '../setup/screenFor'
 import { wifiQrPayload } from '../setup/wifiQr'
 import { adminUrl } from '../setup/adminUrl'
+import { setup as s } from './frame.styles'
 
 const READY_CARD_MS = 60_000
 
@@ -16,18 +17,19 @@ interface SetupProps {
 
 function Qr({ value }: { value: string }) {
   return (
-    <Box p="md" style={{ background: '#fff', borderRadius: 12, lineHeight: 0 }}>
+    <div className={s.qr}>
       <QRCodeSVG value={value} size={260} level="M" />
-    </Box>
+    </div>
   )
 }
 
 function ErrorBanner({ message }: { message?: string }) {
   if (!message) return null
   return (
-    <Alert color="red" variant="filled" title="Something went wrong">
-      <Text size="xl">{message}</Text>
-    </Alert>
+    <div className={s.error} role="alert">
+      <p className={s.errorTitle}>Something went wrong</p>
+      <p className={s.errorText}>{message}</p>
+    </div>
   )
 }
 
@@ -68,13 +70,13 @@ function GettingReady({ state }: { state: SetupState }) {
   const { title, detail } = progressText(state)
   return (
     <>
-      <Title order={1} fz={56}>Welcome to your photo frame</Title>
+      <h1 className={s.title}>Welcome to your photo frame</h1>
       <ErrorBanner message={state.lastError} />
-      <Stack gap={36} align="center" mt={40}>
-        <Loader size={120} color="blue" type="oval" />
-        <Text fz={44} fw={700} ta="center">{title}</Text>
-        <Text fz={32} c="dimmed" ta="center" maw={1100}>{detail}</Text>
-      </Stack>
+      <div className={s.progress} role="status">
+        <span className={s.spinner} aria-hidden="true" />
+        <p className={cx(s.text, s.size44, s.bold, s.center)}>{title}</p>
+        <p className={cx(s.text, s.size32, s.dimmed, s.center, s.measure)}>{detail}</p>
+      </div>
     </>
   )
 }
@@ -84,18 +86,18 @@ function WifiInstructions({ state }: { state: SetupState }) {
   if (!hotspot) return <GettingReady state={state} />
   return (
     <>
-      <Title order={1} fz={56}>Welcome to your photo frame</Title>
+      <h1 className={s.title}>Welcome to your photo frame</h1>
       <ErrorBanner message={state.lastError} />
-      <div style={{ display: 'flex', gap: 48, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Stack gap="lg" style={{ flex: 1, minWidth: 360 }}>
-          <Text fz={32}>1. On your phone, join the WiFi network</Text>
-          <Stack gap="xs" pl="lg">
-            <Text fz={44} fw={700}>{hotspot.ssid}</Text>
-            <Text fz={44} fw={700} ff="monospace">{hotspot.password}</Text>
-          </Stack>
-          <Text fz={32}>2. A setup page opens automatically (or open http://10.42.0.1)</Text>
-          <Text fz={32}>3. Pick your home WiFi and enter its password</Text>
-        </Stack>
+      <div className={s.row}>
+        <div className={s.column}>
+          <p className={cx(s.text, s.size32)}>1. On your phone, join the WiFi network</p>
+          <div className={s.credentials}>
+            <p className={cx(s.text, s.size44, s.bold)}>{hotspot.ssid}</p>
+            <p className={cx(s.text, s.size44, s.bold, s.mono)}>{hotspot.password}</p>
+          </div>
+          <p className={cx(s.text, s.size32)}>2. A setup page opens automatically (or open http://10.42.0.1)</p>
+          <p className={cx(s.text, s.size32)}>3. Pick your home WiFi and enter its password</p>
+        </div>
         <Qr value={wifiQrPayload(hotspot.ssid, hotspot.password)} />
       </div>
     </>
@@ -121,15 +123,15 @@ function ReadyCard({ state, onDismiss }: { state: SetupState; onDismiss: () => v
   const qrUrl = lanUrl ?? mdnsUrl
   return (
     <>
-      <Title order={1} fz={56}>You're all set</Title>
-      <div style={{ display: 'flex', gap: 48, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Stack gap="lg" style={{ flex: 1, minWidth: 360 }}>
-          {mdnsUrl && <Text fz={44} fw={700} ff="monospace">{mdnsUrl}</Text>}
-          {lanUrl && <Text fz={36} ff="monospace">{lanUrl}</Text>}
-          {tailnetUrl && <Text fz={36} ff="monospace">{tailnetUrl}</Text>}
-          <Text fz={32}>Add photos from your phone: open this address while on the same WiFi.</Text>
-          <Text fz={26} c="dimmed">Optional: you can turn on remote access there too (Remote Access).</Text>
-        </Stack>
+      <h1 className={s.title}>You're all set</h1>
+      <div className={s.row}>
+        <div className={s.column}>
+          {mdnsUrl && <p className={cx(s.text, s.size44, s.bold, s.mono)}>{mdnsUrl}</p>}
+          {lanUrl && <p className={cx(s.text, s.size36, s.mono)}>{lanUrl}</p>}
+          {tailnetUrl && <p className={cx(s.text, s.size36, s.mono)}>{tailnetUrl}</p>}
+          <p className={cx(s.text, s.size32)}>Add photos from your phone: open this address while on the same WiFi.</p>
+          <p className={cx(s.text, s.size26, s.dimmed)}>Optional: you can turn on remote access there too (Remote Access).</p>
+        </div>
         {qrUrl && <Qr value={qrUrl} />}
       </div>
     </>
@@ -138,20 +140,9 @@ function ReadyCard({ state, onDismiss }: { state: SetupState; onDismiss: () => v
 
 export default function Setup({ state, screen, onDismiss }: SetupProps) {
   return (
-    <Box
-      onClick={screen === 'ready-card' ? onDismiss : undefined}
-      style={{
-        minHeight: '100vh',
-        background: '#101113',
-        color: '#f1f3f5',
-        padding: '64px 80px',
-        boxSizing: 'border-box',
-      }}
-    >
-      <Stack gap={40}>
-        {screen === 'wifi-instructions' && <WifiInstructions state={state} />}
-        {screen === 'ready-card' && <ReadyCard state={state} onDismiss={onDismiss} />}
-      </Stack>
-    </Box>
+    <div className={s.root} onClick={screen === 'ready-card' ? onDismiss : undefined}>
+      {screen === 'wifi-instructions' && <WifiInstructions state={state} />}
+      {screen === 'ready-card' && <ReadyCard state={state} onDismiss={onDismiss} />}
+    </div>
   )
 }

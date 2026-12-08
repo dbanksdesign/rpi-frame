@@ -1,5 +1,5 @@
-import { Component, ReactNode } from 'react'
-import { Stack, Text, Box } from '@mantine/core'
+import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { errorFallback as s } from './frame.styles'
 
 interface Props {
   children: ReactNode
@@ -21,7 +21,7 @@ class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error }
   }
 
-  componentDidCatch(error: Error, errorInfo: any) {
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo)
   }
 
@@ -32,28 +32,11 @@ class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <Box 
-          style={{ 
-            width: '100vw', 
-            height: '100vh', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            background: '#000'
-          }}
-        >
-          <Stack align="center" gap="md">
-            <Text size="xl" c="white" fw={500}>
-              Slideshow Error
-            </Text>
-            <Text size="sm" c="dimmed" style={{ maxWidth: 400, textAlign: 'center' }}>
-              {this.state.error?.message || 'An unexpected error occurred'}
-            </Text>
-            <Text size="xs" c="dimmed">
-              The slideshow will attempt to recover automatically
-            </Text>
-          </Stack>
-        </Box>
+        <div className={s.root}>
+          <p className={s.title}>Slideshow Error</p>
+          <p className={s.message}>{this.state.error?.message || 'An unexpected error occurred'}</p>
+          <p className={s.hint}>The slideshow will attempt to recover automatically</p>
+        </div>
       )
     }
 

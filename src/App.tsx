@@ -1,156 +1,78 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { useState, useEffect } from 'react'
-import { AppShell, Group, Title, Button, ActionIcon, useMantineColorScheme, Box } from '@mantine/core'
-import { IconSun, IconMoon, IconPhoto, IconSettings, IconDeviceDesktop, IconDeviceDesktopOff, IconFrame } from '@tabler/icons-react'
-import { useMediaQuery } from '@mantine/hooks'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useHref, useLocation, useNavigate } from 'react-router-dom'
+import { RouterProvider } from 'react-aria-components'
+import { defaultIcons } from '@var-ui/icons'
+import { Button, DesignSystemProvider, Icon, IconProvider, Spinner, ToastProvider, useMediaQuery } from '@var-ui/react'
 import { WebSocketProvider } from './context/WebSocketContext'
-import Slideshow from './components/Slideshow'
-import Admin from './components/Admin'
-import Setup from './components/Setup'
+import { DisplayProvider, useDisplay } from './context/DisplayContext'
+import ErrorBoundary from './components/ErrorBoundary'
 import { useSetupState } from './setup/useSetupState'
 import { useVersionReload } from './update/useVersionReload'
-import ErrorBoundary from './components/ErrorBoundary'
-import './App.css'
+import { COLOR_MODE } from './theme/colorModeConfig'
+import { frameGlyph } from './icons'
+import { header, page, toastRegion } from './components/admin/admin.styles'
+import { displayBlanket, offlineBanner, slideshowExit } from './components/frame.styles'
+import { COMPACT_QUERY } from './theme/typestyles'
 
-function Navigation() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const isSlideshow = location.pathname === '/slideshow'
-  const [displayOn, setDisplayOn] = useState(true)
-  const [isTogglingDisplay, setIsTogglingDisplay] = useState(false)
-  const { colorScheme, toggleColorScheme } = useMantineColorScheme()
-  const isMobile = useMediaQuery('(max-width: 768px)')
+// Route-level code splitting: the frame never downloads the admin screens (and the phone never
+// downloads Setup). Both still share the React and Var UI vendor chunks and the one stylesheet.
+const Slideshow = lazy(() => import('./components/Slideshow'))
+const Admin = lazy(() => import('./components/Admin'))
+const Setup = lazy(() => import('./components/Setup'))
 
-  // Fetch initial display status
-  useEffect(() => {
-    const fetchDisplayStatus = async () => {
-      try {
-        const response = await fetch('/api/display/status')
-        const data = await response.json()
-        setDisplayOn(data.isOn)
-      } catch (error) {
-        console.error('Failed to fetch display status:', error)
-      }
-    }
-    fetchDisplayStatus()
-  }, [])
-
-  const toggleDisplay = async () => {
-    setIsTogglingDisplay(true)
-    try {
-      const response = await fetch('/api/display/toggle', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ power: !displayOn }),
-      })
-      const data = await response.json()
-      if (data.success) {
-        setDisplayOn(data.isOn)
-        console.log(`Display ${data.isOn ? 'ON' : 'OFF'} via ${data.method}`)
-      } else {
-        console.error('Failed to toggle display:', data)
-        alert(`Failed to toggle display.\n\nAttempted methods:\n${data.attempts?.join('\n') || 'Unknown'}\n\nCheck the server logs for details.`)
-      }
-    } catch (error) {
-      console.error('Failed to toggle display:', error)
-      alert('Failed to toggle display. Make sure you\'re running on a Raspberry Pi and check the server logs.')
-    } finally {
-      setIsTogglingDisplay(false)
-    }
-  }
-
-  if (isSlideshow) {
-    return null // No navigation bar in slideshow mode
-  }
-
+function AdminHeader() {
   return (
-    <AppShell.Header p="md">
-      <Group justify="space-between" h="100%" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <IconFrame size={28} stroke={2} />
-          <Title order={2} size={isMobile ? 'h4' : 'h3'} style={{ whiteSpace: 'nowrap' }}>
-            Frame
-          </Title>
-        </Group>
-        <Group gap="xs" wrap="nowrap">
-          {isMobile ? (
-            <>
-              <ActionIcon
-                variant={location.pathname === '/slideshow' ? 'filled' : 'light'}
-                size="lg"
-                onClick={() => navigate('/slideshow')}
-                title="Slideshow"
-              >
-                <IconPhoto size={18} />
-              </ActionIcon>
-              <ActionIcon
-                variant={location.pathname === '/manage' ? 'filled' : 'light'}
-                size="lg"
-                onClick={() => navigate('/manage')}
-                title="Manage Photos"
-              >
-                <IconSettings size={18} />
-              </ActionIcon>
-              <ActionIcon
-                variant="light"
-                color={displayOn ? 'green' : 'red'}
-                size="lg"
-                onClick={toggleDisplay}
-                loading={isTogglingDisplay}
-                title={displayOn ? 'Turn display off' : 'Turn display on'}
-              >
-                {displayOn ? <IconDeviceDesktop size={18} /> : <IconDeviceDesktopOff size={18} />}
-              </ActionIcon>
-              <ActionIcon
-                variant="light"
-                size="lg"
-                onClick={() => toggleColorScheme()}
-                title="Toggle color scheme"
-              >
-                {colorScheme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
-              </ActionIcon>
-            </>
-          ) : (
-            <>
-              <Button
-                variant={location.pathname === '/slideshow' ? 'filled' : 'light'}
-                leftSection={<IconPhoto size={18} />}
-                onClick={() => navigate('/slideshow')}
-              >
-                Slideshow
-              </Button>
-              <Button
-                variant={location.pathname === '/manage' ? 'filled' : 'light'}
-                leftSection={<IconSettings size={18} />}
-                onClick={() => navigate('/manage')}
-              >
-                Manage Photos
-              </Button>
-              <Button
-                variant="light"
-                color={displayOn ? 'green' : 'red'}
-                leftSection={displayOn ? <IconDeviceDesktop size={18} /> : <IconDeviceDesktopOff size={18} />}
-                onClick={toggleDisplay}
-                loading={isTogglingDisplay}
-                title={displayOn ? 'Turn display off' : 'Turn display on'}
-              >
-                Display {displayOn ? 'On' : 'Off'}
-              </Button>
-              <ActionIcon
-                variant="light"
-                size="lg"
-                onClick={() => toggleColorScheme()}
-                title="Toggle color scheme"
-              >
-                {colorScheme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
-              </ActionIcon>
-            </>
-          )}
-        </Group>
-      </Group>
-    </AppShell.Header>
+    <header className={header.root}>
+      <div className={header.inner}>
+        <div className={header.brand}>
+          <span className={header.mark} aria-hidden="true">
+            <Icon size="md">{frameGlyph}</Icon>
+          </span>
+          <h1 className={header.title}>Photo Frame</h1>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function AdminLoading() {
+  return (
+    <div className={page.loading}>
+      <Spinner label="Loading" />
+    </div>
+  )
+}
+
+const EXIT_HIDE_MS = 3000
+
+/**
+ * On a phone or laptop the slideshow has no Escape key to leave it. A tap or mouse move shows a
+ * "Back" button for a few seconds; the frame has no pointer, so it never sees it.
+ */
+function SlideshowExit({ onExit }: { onExit: () => void }) {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const show = () => {
+      setVisible(true)
+      clearTimeout(timer)
+      timer = setTimeout(() => setVisible(false), EXIT_HIDE_MS)
+    }
+    window.addEventListener('pointermove', show)
+    window.addEventListener('pointerdown', show)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pointermove', show)
+      window.removeEventListener('pointerdown', show)
+    }
+  }, [])
+  return (
+    <div className={slideshowExit} data-hidden={!visible || undefined} aria-hidden={!visible}>
+      <Button size="lg" appearance="solid" onClick={onExit} tabIndex={visible ? 0 : -1}>
+        <Icon name="chevronLeft" />
+        Back to photos
+      </Button>
+    </div>
   )
 }
 
@@ -158,83 +80,88 @@ function AppContent() {
   const location = useLocation()
   const navigate = useNavigate()
   const isSlideshow = location.pathname === '/slideshow'
-  const [displayOn, setDisplayOn] = useState(true)
+  const { isOn: displayOn } = useDisplay()
   const setup = useSetupState()
   useVersionReload()
 
-  // Fetch display status once on mount
-  useEffect(() => {
-    const fetchDisplayStatus = async () => {
-      try {
-        const response = await fetch('/api/display/status')
-        const data = await response.json()
-        setDisplayOn(data.isOn)
-      } catch (error) {
-        console.error('Failed to fetch display status:', error)
-      }
-    }
-    fetchDisplayStatus()
-  }, [])
-
   if (isSlideshow) {
     if (setup.state && setup.screen !== 'slideshow') {
-      return <Setup state={setup.state} screen={setup.screen} onDismiss={setup.dismissReadyCard} />
+      return (
+        <Suspense fallback={null}>
+          <Setup state={setup.state} screen={setup.screen} onDismiss={setup.dismissReadyCard} />
+        </Suspense>
+      )
     }
     return (
-      <Box pos="relative">
+      <>
         <ErrorBoundary>
-          <Slideshow onShowNav={() => navigate('/manage')} />
+          <Suspense fallback={null}>
+            <Slideshow onShowNav={() => navigate('/manage')} />
+          </Suspense>
         </ErrorBoundary>
-        {setup.state?.showOfflineBanner && (
-          <div
-            style={{
-              position: 'fixed',
-              bottom: 8,
-              right: 8,
-              padding: '4px 10px',
-              fontSize: 14,
-              color: '#f1f3f5',
-              background: 'rgba(0, 0, 0, 0.55)',
-              borderRadius: 6,
-              pointerEvents: 'none',
-              zIndex: 1000,
-            }}
-          >
-            No WiFi — showing saved photos
-          </div>
-        )}
-        {!displayOn && <div className="display-blanket" />}
-      </Box>
+        {setup.state?.showOfflineBanner && <div className={offlineBanner}>No WiFi — showing saved photos</div>}
+        {displayOn === false && <div className={displayBlanket} />}
+        <SlideshowExit onExit={() => navigate('/manage')} />
+      </>
     )
   }
 
   return (
-    <AppShell
-      header={{ height: 70 }}
-      padding="md"
-    >
-      <Navigation />
-      <AppShell.Main>
+    <>
+      <AdminHeader />
+      <main className={page.root} id="main">
         <Routes>
-          <Route path="/slideshow" element={
-            <ErrorBoundary>
-              <Slideshow onShowNav={() => navigate('/manage')} />
-            </ErrorBoundary>
-          } />
-          <Route path="/manage" element={<Admin />} />
-          <Route path="/" element={<Navigate to="/manage" replace />} />
+          <Route
+            path="/manage"
+            element={
+              <Suspense fallback={<AdminLoading />}>
+                <Admin />
+              </Suspense>
+            }
+          />
+          <Route path="*" element={<Navigate to="/manage" replace />} />
         </Routes>
-      </AppShell.Main>
-    </AppShell>
+      </main>
+    </>
+  )
+}
+
+/**
+ * react-router's useHref resolves every href against the current route, which turns an
+ * external link like https://login.tailscale.com/… into /manage/https://…. Leave absolute
+ * URLs (any scheme, or protocol-relative) alone.
+ */
+function useRouterHref(href: string) {
+  const resolved = useHref(href)
+  return /^([a-z][a-z\d+.-]*:|\/\/)/i.test(href) ? href : resolved
+}
+
+function Providers({ children }: { children: ReactNode }) {
+  const navigate = useNavigate()
+  const compact = useMediaQuery(COMPACT_QUERY)
+  return (
+    <DesignSystemProvider applyToDocument {...COLOR_MODE}>
+      <RouterProvider navigate={navigate} useHref={useRouterHref}>
+        <IconProvider icons={defaultIcons}>
+          <ToastProvider placement={compact ? 'top-center' : 'bottom-center'} maxVisibleToasts={2} className={toastRegion}>
+            {children}
+          </ToastProvider>
+        </IconProvider>
+      </RouterProvider>
+    </DesignSystemProvider>
   )
 }
 
 function App() {
   return (
     <BrowserRouter>
-      <WebSocketProvider>
-        <AppContent />
-      </WebSocketProvider>
+      <Providers>
+        <WebSocketProvider>
+          <DisplayProvider>
+            <AppContent />
+          </DisplayProvider>
+        </WebSocketProvider>
+      </Providers>
     </BrowserRouter>
   )
 }

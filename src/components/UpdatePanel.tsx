@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { Alert, Box, Button, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Card, HStack, Icon, Spinner, Stack, Text } from '@var-ui/react'
+import { fullWidth, settings, textAction } from './admin/admin.styles'
 import {
   initialUpdatePanelState,
   updatePanelReducer,
@@ -7,6 +8,7 @@ import {
   type CheckResult,
   type StatusResult,
 } from '../update/updatePanelReducer'
+import { describeChecked } from '../update/checkedAt'
 
 const POLL_MS = 2000
 const GIVE_UP_MS = 10 * 60 * 1000
@@ -59,6 +61,7 @@ function UpdatePanel() {
   const [state, dispatch] = useReducer(updatePanelReducer, initialUpdatePanelState)
   const [installed, setInstalled] = useState<string | undefined>(undefined)
   const [installError, setInstallError] = useState<string | null>(null)
+  const [checkedAt, setCheckedAt] = useState<number | null>(null)
   const checkController = useRef<AbortController | null>(null)
   const installController = useRef<AbortController | null>(null)
   const deadline = useRef(0)
@@ -80,7 +83,10 @@ function UpdatePanel() {
       return
     }
     if (controller.signal.aborted) return
-    if (!result.error) writeLastCheck()
+    if (!result.error) {
+      writeLastCheck()
+      setCheckedAt(Date.now())
+    }
     dispatch({ type: 'checkResult', result })
   }, [])
 
@@ -206,74 +212,117 @@ function UpdatePanel() {
 
   const busy = state.phase === 'checking' || state.phase === 'installing' || state.phase === 'reconnecting'
   const shownVersion = state.phase === 'succeeded' ? state.current : installed ?? state.current
+  const upToDate = state.phase === 'upToDate' && !state.message
+  const installingNow = state.phase === 'installing' || state.phase === 'reconnecting'
 
   return (
-    <Paper shadow="sm" p="md" mb="xl" withBorder>
-      <Title order={3} mb="md">Software Update</Title>
-      <Stack gap="sm">
-        <Text size="sm">Installed version: {describeVersion(shownVersion)}</Text>
-
-        <Group>
-          <Button variant="light" onClick={() => void runCheck()} disabled={busy} loading={state.phase === 'checking'}>
-            Check for updates
-          </Button>
-        </Group>
-
-        {state.phase === 'upToDate' && (
-          <Text size="sm" c={state.message ? 'dimmed' : 'green'}>
-            {state.message ?? "You're up to date"}
-          </Text>
-        )}
-
-        {state.phase === 'available' && (
-          <Stack gap="xs">
-            <Text size="sm" fw={500}>
-              Update available: {state.current} → {state.latest}
-            </Text>
-            {state.notes && (
-              <Box>
-                <Text size="xs" c="dimmed" mb={4}>Release notes</Text>
-                <Text size="xs" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                  {state.notes}
+    <Card title="Software update">
+      <Stack gap="md" aria-live="polite">
+        {state.phase !== 'available' && (
+          <div className={settings.statusRow}>
+            <span className={settings.statusText}>
+              {state.phase === 'checking' ? (
+                <HStack gap="xs" align="center">
+                  <Spinner size="sm" label="" />
+                  <Text as="span">Checking…</Text>
+                </HStack>
+              ) : upToDate ? (
+                <HStack gap="xs" align="center">
+                  <span className={settings.okIcon}>
+                    <Icon name="check" size="sm" />
+                  </span>
+                  <Text as="span" weight="medium">
+                    Up to date · {describeVersion(shownVersion)}
+                  </Text>
+                </HStack>
+              ) : (
+                <Text as="span" weight="medium">
+                  Version {describeVersion(shownVersion)}
                 </Text>
-              </Box>
+              )}
+              {upToDate && checkedAt !== null && (
+                <Text as="span" size="sm" tone="secondary">
+                  {describeChecked(checkedAt)}
+                </Text>
+              )}
+            </span>
+            {!installingNow && (
+              <Button
+                size="md"
+                appearance="ghost"
+                className={textAction}
+                data-end=""
+                onClick={() => void runCheck()}
+                disabled={busy}
+              >
+                {upToDate ? 'Check again' : 'Check for updates'}
+              </Button>
             )}
-            <Text size="xs" c="dimmed">
-              The frame will restart and the slideshow will pause for about a minute.
-            </Text>
-            <Group>
-              <Button onClick={() => void install(state.latest as string)}>Update to {state.latest}</Button>
-            </Group>
-          </Stack>
+          </div>
         )}
 
-        {state.phase === 'installing' && (
-          <Group gap="xs">
-            <Loader size="sm" />
-            <Text size="sm">{state.message ?? 'Updating…'}</Text>
-          </Group>
-        )}
-
-        {state.phase === 'reconnecting' && (
-          <Group gap="xs">
-            <Loader size="sm" />
-            <Text size="sm">Reconnecting…</Text>
-          </Group>
-        )}
-
-        {state.phase === 'succeeded' && (
-          <Alert color="green">Updated to {state.target ?? state.current}</Alert>
-        )}
-
-        {state.phase === 'failed' && (
-          <Alert color="red" title="Update failed">
+        {state.phase === 'upToDate' && state.message && (
+          <Alert tone="warning" role="status">
             {state.message}
           </Alert>
         )}
 
-        {installError && <Alert color="red">{installError}</Alert>}
+        {state.phase === 'available' && (
+          <Stack gap="sm">
+            <Text weight="semibold">
+              Update available: {state.current} → {state.latest}
+            </Text>
+            {state.notes && (
+              <Stack gap="xxs">
+                <Text size="sm" tone="secondary">
+                  Release notes
+                </Text>
+                <Text size="sm" whiteSpace="pre-wrap" className={settings.releaseNotes}>
+                  {state.notes}
+                </Text>
+              </Stack>
+            )}
+            <Text size="sm" tone="secondary">
+              The frame will restart and the slideshow will pause for about a minute.
+            </Text>
+            <Button
+              size="lg"
+              tone="accent"
+              appearance="solid"
+              className={fullWidth}
+              onClick={() => void install(state.latest as string)}
+            >
+              Update to {state.latest}
+            </Button>
+          </Stack>
+        )}
+
+        {state.phase === 'installing' && (
+          <HStack gap="xs" align="center">
+            <Spinner size="sm" label="" />
+            <Text size="sm">{state.message ?? 'Updating…'}</Text>
+          </HStack>
+        )}
+
+        {state.phase === 'reconnecting' && (
+          <HStack gap="xs" align="center">
+            <Spinner size="sm" label="" />
+            <Text size="sm">Reconnecting…</Text>
+          </HStack>
+        )}
+
+        {state.phase === 'succeeded' && <Alert tone="success">Updated to {state.target ?? state.current}</Alert>}
+
+        {state.phase === 'failed' && (
+          <Alert tone="danger" title="Update failed">
+            {state.message}
+          </Alert>
+        )}
+
+        {installError && <Alert tone="danger">{installError}</Alert>}
+
       </Stack>
-    </Paper>
+    </Card>
   )
 }
 
