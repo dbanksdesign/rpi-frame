@@ -41,7 +41,8 @@ export function PreviewCard() {
       <div className={preview.stack}>
         <div className={preview.screen} data-shape={shape} data-off={off || undefined}>
           {src && current ? (
-            <>
+            // One wrapper takes the screen-off filter, so it composes with the backdrop's blur.
+            <div className={preview.picture} data-picture="">
               {fit === 'contain' && (
                 <img className={preview.backdrop} src={src} alt="" aria-hidden="true" />
               )}
@@ -56,7 +57,7 @@ export function PreviewCard() {
                   setLoaded({ id: current.id, ratio: img.naturalWidth / img.naturalHeight })
                 }}
               />
-            </>
+            </div>
           ) : (
             <span className={preview.placeholder}>
               <Icon size="lg">{screenGlyph}</Icon>

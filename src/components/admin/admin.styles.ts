@@ -199,10 +199,6 @@ export const page = {
       alignItems: 'start',
     },
   }),
-  /** Collections column: lines its card up with the photo grid, under the page title row. */
-  collections: style('collections-column', {
-    [media.wide]: { paddingTop: `calc(${t.size.control.md} + ${t.space.md})` },
-  }),
   /** Settings-style pages: one centred column of cards. */
   narrow: style('narrow-page', { width: '100%', maxWidth: '40rem', marginInline: 'auto' }),
   /** Display: the preview beside its controls on desktop, stacked on phones. */
@@ -282,8 +278,9 @@ export const preview = {
     display: 'grid',
     placeItems: 'center',
     '&[data-shape="portrait"]': { aspectRatio: '9 / 16', width: 'auto', height: 'min(70dvh, 40rem)', maxWidth: '100%', marginInline: 'auto' },
-    '&[data-off] img': { filter: 'grayscale(1) brightness(0.35)' },
+    '&[data-off] > [data-picture]': { filter: 'grayscale(1) brightness(0.35)' },
   }),
+  picture: style('preview-picture', { position: 'absolute', inset: 0 }),
   photo: style('preview-photo', {
     position: 'absolute',
     inset: 0,

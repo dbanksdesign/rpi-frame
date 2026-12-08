@@ -220,7 +220,9 @@ function PhotosPage() {
           />
         </section>
         {hasData && (
-          <section className={cx(page.panel, page.collections)} aria-label="Collections">
+          // Starts level with the page title: lining it up with the grid would mean guessing the
+          // height of the summary line and filter chips above it, which both vary.
+          <section className={page.panel} aria-label="Collections">
             <CollectionsCard />
           </section>
         )}
