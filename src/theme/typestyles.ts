@@ -15,6 +15,8 @@ export const media = {
   wide: '@media (width >= 64rem)',
   /** Touch screens or narrow windows: grow controls to 44px tap targets. */
   touch: '@media (width < 48rem), (pointer: coarse)',
+  /** Anywhere the tab bar shows, or any touch screen: big, thumb-sized controls. */
+  thumb: '@media (width < 64rem), (pointer: coarse)',
   reducedMotion: '@media (prefers-reduced-motion: reduce)',
 } as const
 

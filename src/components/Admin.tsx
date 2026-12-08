@@ -39,6 +39,30 @@ function useTab() {
   return [tab, setTab] as const
 }
 
+/**
+ * True while `el` fits in the window below the header, so a sticky column never hides its own
+ * bottom (the custom time form can make the Slideshow column taller than a short window).
+ */
+function useFitsWindow(el: HTMLElement | null, reserve: number) {
+  const [fits, setFits] = useState(false)
+  useEffect(() => {
+    if (!el) return
+    const check = () => setFits(el.offsetHeight + reserve <= window.innerHeight)
+    check()
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    window.addEventListener('resize', check)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', check)
+    }
+  }, [el, reserve])
+  return fits
+}
+
+/** Header height plus the gaps above and below the sticky column. */
+const STICKY_RESERVE_PX = 128
+
 const GIVE_UP_MS = 15_000
 
 /** Slim, non-blocking notice while the live connection is down. The page keeps its last state. */
@@ -90,6 +114,8 @@ function Admin() {
   const { hasData, images, collections, slideshowState, setCurrentImage } = useWebSocket()
   const [tab, setTab] = useTab()
   const wide = useMediaQuery(WIDE_QUERY)
+  const [slideshowEl, setSlideshowEl] = useState<HTMLElement | null>(null)
+  const slideshowFits = useFitsWindow(wide ? slideshowEl : null, STICKY_RESERVE_PX)
   const [filter, setFilter] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -282,7 +308,12 @@ function Admin() {
             uploads={{ ...uploader, start: startUpload }}
           />
         </section>
-        <section {...panel('slideshow')}>
+        <section
+          {...panel('slideshow')}
+          ref={setSlideshowEl}
+          className={cx(panel('slideshow').className, page.sticky)}
+          data-fits={slideshowFits || undefined}
+        >
           <SlideshowSection />
         </section>
         <section {...panel('frame')}>

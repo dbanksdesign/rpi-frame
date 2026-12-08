@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { Alert, Button, Card, HStack, Spinner, Stack, Text } from '@var-ui/react'
+import { Alert, Button, Card, HStack, Icon, Spinner, Stack, Text } from '@var-ui/react'
 import { fullWidth, settings } from './admin/admin.styles'
 import {
   initialUpdatePanelState,
@@ -212,17 +212,51 @@ function UpdatePanel() {
 
   const busy = state.phase === 'checking' || state.phase === 'installing' || state.phase === 'reconnecting'
   const shownVersion = state.phase === 'succeeded' ? state.current : installed ?? state.current
+  const upToDate = state.phase === 'upToDate' && !state.message
+  const installingNow = state.phase === 'installing' || state.phase === 'reconnecting'
 
   return (
-    <Card title="Software update" description={`Version ${describeVersion(shownVersion)}`}>
+    <Card title="Software update">
       <Stack gap="md" aria-live="polite">
-        {state.phase === 'upToDate' && (
-          <Alert
-            tone={state.message ? 'neutral' : 'success'}
-            role="status"
-            title={state.message ?? 'You’re up to date'}
-          >
-            {checkedAt !== null && describeChecked(checkedAt)}
+        {state.phase !== 'available' && (
+          <div className={settings.statusRow}>
+            <span className={settings.statusText}>
+              {state.phase === 'checking' ? (
+                <HStack gap="xs" align="center">
+                  <Spinner size="sm" label="" />
+                  <Text as="span">Checking…</Text>
+                </HStack>
+              ) : upToDate ? (
+                <HStack gap="xs" align="center">
+                  <span className={settings.okIcon}>
+                    <Icon name="check" size="sm" />
+                  </span>
+                  <Text as="span" weight="medium">
+                    Up to date · {describeVersion(shownVersion)}
+                  </Text>
+                </HStack>
+              ) : (
+                <Text as="span" weight="medium">
+                  Version {describeVersion(shownVersion)}
+                </Text>
+              )}
+              {upToDate && checkedAt !== null && (
+                <Text as="span" size="sm" tone="secondary">
+                  {describeChecked(checkedAt)}
+                </Text>
+              )}
+            </span>
+            {!installingNow && (
+              <Button size="lg" appearance="ghost" onClick={() => void runCheck()} disabled={busy}>
+                {upToDate ? 'Check again' : 'Check for updates'}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {state.phase === 'upToDate' && state.message && (
+          <Alert tone="warning" role="status">
+            {state.message}
           </Alert>
         )}
 
@@ -280,18 +314,6 @@ function UpdatePanel() {
 
         {installError && <Alert tone="danger">{installError}</Alert>}
 
-        {state.phase !== 'available' && (
-          <Button
-            size="lg"
-            appearance="outline"
-            className={fullWidth}
-            onClick={() => void runCheck()}
-            disabled={busy}
-            loading={state.phase === 'checking'}
-          >
-            {state.phase === 'checking' ? 'Checking…' : 'Check for updates'}
-          </Button>
-        )}
       </Stack>
     </Card>
   )

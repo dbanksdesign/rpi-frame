@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, ProgressBar, Skeleton, Text } from '@var-ui/react'
+import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, IconButton, ProgressBar, Skeleton, Text } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { photosGlyph, plusGlyph } from '../../icons'
 import { fab, filterChips, grid, page, tile, upload } from './admin.styles'
@@ -290,7 +290,19 @@ export function PhotosSection({
       {body}
 
       {hasData && (
-        <AddPhotosButton onFiles={uploads.start} busy={uploads.busy} size="xl" pill className={fab} />
+        // Phones: a round "+" button that covers as little of the grid as possible.
+        <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
+          <IconButton
+            icon={plusGlyph}
+            aria-label={uploads.busy ? 'Uploading photos' : 'Add photos'}
+            tone="accent"
+            appearance="solid"
+            size="xl"
+            pill
+            loading={uploads.busy}
+            className={fab}
+          />
+        </FileTrigger>
       )}
     </>
   )

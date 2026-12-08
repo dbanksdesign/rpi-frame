@@ -1,33 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Alert, Card, HStack, Spinner, Text, ToggleGroup } from '@var-ui/react'
-import { orientation, settings } from './admin/admin.styles'
+import { Alert, Card, HStack, Spinner, Switch, Text, ToggleGroup } from '@var-ui/react'
+import { cx } from 'typestyles'
+import { orientation, settings, switchRow, switchTarget, switchText } from './admin/admin.styles'
+import { joinRotation, splitRotation, type Shape } from './admin/rotation'
 import { api, errorMessage, jsonInit } from './admin/api'
 
-// xrandr rotations (server/display/rotation.ts). The panel is natively landscape. Each choice
-// shows the screen as it hangs: the thick edge is the panel's own bottom edge, so "left" (the
-// panel turned clockwise) has it on the left.
-const OPTIONS = [
-  { value: 'normal', label: 'Landscape', turn: 0 },
-  { value: 'left', label: 'Portrait', turn: 90 },
-  { value: 'right', label: 'Portrait, flipped', turn: -90 },
-  { value: 'inverted', label: 'Upside down', turn: 180 },
-]
+const SHAPES = [
+  { value: 'landscape', label: 'Landscape' },
+  { value: 'portrait', label: 'Portrait' },
+] as const
 
-function ScreenShape({ turn }: { turn: number }) {
+function ScreenShape({ shape }: { shape: Shape }) {
   return (
     <svg
       viewBox="0 0 32 32"
       className={orientation.glyph}
-      style={{ transform: `rotate(${turn}deg)` }}
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <rect x="3" y="7" width="26" height="18" rx="2" />
-      <path d="M5 22.5h22" strokeWidth={3} />
+      {shape === 'landscape' ? <rect x="3" y="8" width="26" height="16" rx="2" /> : <rect x="8" y="3" width="16" height="26" rx="2" />}
     </svg>
   )
 }
@@ -37,6 +32,7 @@ function ScreenOrientation() {
   const [rotation, setRotation] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ tone: 'danger' | 'warning'; text: string } | null>(null)
+  const current = rotation === null ? null : splitRotation(rotation)
 
   useEffect(() => {
     let live = true
@@ -75,32 +71,50 @@ function ScreenOrientation() {
     <Card
       title="Screen orientation"
       titleEnd={saving ? <Spinner size="sm" label="Turning the screen" /> : undefined}
-      description="Match how the frame hangs. Picture upside down? Pick the other one of that shape."
+      description="How the frame hangs on the wall."
     >
       <div className={settings.fieldRow}>
-        {rotation === null ? (
+        {current === null ? (
           <HStack gap="xs" align="center">
             <Spinner size="sm" label="" />
             <Text size="sm" tone="secondary">Checking…</Text>
           </HStack>
         ) : (
-          <ToggleGroup
-            aria-label="Screen orientation"
-            required
-            appearance="outline"
-            size="lg"
-            value={rotation}
-            disabled={saving}
-            onValueChange={(value) => void change(value)}
-            className={orientation.group}
-          >
-            {OPTIONS.map((o) => (
-              <ToggleGroup.Item key={o.value} value={o.value} className={orientation.item}>
-                <ScreenShape turn={o.turn} />
-                {o.label}
-              </ToggleGroup.Item>
-            ))}
-          </ToggleGroup>
+          <>
+            <ToggleGroup
+              aria-label="Frame shape"
+              required
+              appearance="outline"
+              size="lg"
+              value={current.shape}
+              disabled={saving}
+              onValueChange={(value) => value && void change(joinRotation(value as Shape, current.flipped))}
+              className={orientation.group}
+            >
+              {SHAPES.map((o) => (
+                <ToggleGroup.Item key={o.value} value={o.value} className={orientation.item}>
+                  <ScreenShape shape={o.value} />
+                  {o.label}
+                </ToggleGroup.Item>
+              ))}
+            </ToggleGroup>
+            <Switch
+              size="lg"
+              className={cx(switchTarget, switchRow)}
+              checked={current.flipped}
+              disabled={saving}
+              onCheckedChange={(on) => void change(joinRotation(current.shape, on))}
+            >
+              <span className={switchText}>
+                <Text as="span" weight="medium">
+                  Flip upside down
+                </Text>
+                <Text as="span" size="sm" tone="secondary">
+                  If the picture shows upside down.
+                </Text>
+              </span>
+            </Switch>
+          </>
         )}
         {message && (
           <Alert tone={message.tone} role={message.tone === 'danger' ? 'alert' : 'status'}>

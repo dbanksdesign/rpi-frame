@@ -4,7 +4,7 @@ import RemoteAccess from '../RemoteAccess'
 import ScreenOrientation from '../ScreenOrientation'
 import UpdatePanel from '../UpdatePanel'
 import { cx } from 'typestyles'
-import { appearanceToggle, settings, switchRow, switchTarget, switchText } from './admin.styles'
+import { appearanceToggle, frameSlots, settings, switchRow, switchTarget, switchText } from './admin.styles'
 
 function ScreenCard() {
   const { isOn, pending, error, setPower, clearError } = useDisplay()
@@ -76,11 +76,21 @@ export function FrameSection() {
       <Heading level={2} size="lg" id="frame-heading">
         Frame
       </Heading>
-      <ScreenCard />
-      <ScreenOrientation />
-      <AppearanceCard />
-      <UpdatePanel />
-      <RemoteAccess />
+      <div className={frameSlots.screen}>
+        <ScreenCard />
+      </div>
+      <div className={frameSlots.orientation}>
+        <ScreenOrientation />
+      </div>
+      <div className={frameSlots.appearance}>
+        <AppearanceCard />
+      </div>
+      <div className={frameSlots.update}>
+        <UpdatePanel />
+      </div>
+      <div className={frameSlots.remote}>
+        <RemoteAccess />
+      </div>
     </>
   )
 }

@@ -6,8 +6,6 @@ import {
   Card,
   Heading,
   Icon,
-  IconButton,
-  Menu,
   SegmentedControl,
   Select,
   Text,
@@ -18,11 +16,11 @@ import {
   VisuallyHidden,
 } from '@var-ui/react'
 import { useWebSocket, type Collection, type Image } from '../../context/WebSocketContext'
-import { folderGlyph, plusGlyph } from '../../icons'
-import { fullWidth, optionRow, page, settings } from './admin.styles'
+import { folderGlyph, plusGlyph, trashGlyph } from '../../icons'
+import { fullWidth, optionRow, page, settings, sheet } from './admin.styles'
 import { api, errorMessage, jsonInit } from './api'
 import { DURATION_PRESETS, describeDuration, fromMs, toMs, validateDuration, type TimeUnit } from './duration'
-import { NowPlayingSummary, WatchHereButton } from './NowPlaying'
+import { WatchHereButton } from './NowPlaying'
 import { Sheet } from './Sheet'
 import { dismissTopic, notify, NOT_CONNECTED } from './notify'
 
@@ -53,8 +51,7 @@ function PlayingCard() {
   }
 
   return (
-    <Card title="What’s playing" titleEnd={<WatchHereButton />}>
-      <NowPlayingSummary />
+    <Card title="What’s playing">
       <div className={settings.fieldRow}>
         <Select
           renderOption={(option) => <span className={optionRow}>{option.label}</span>}
@@ -68,7 +65,7 @@ function PlayingCard() {
           ]}
         />
         <Text size="sm" tone="secondary">
-          {plural(activeImages.length, 'photo')} in rotation, each shown for {describeDuration(slideshowState.duration)}.
+          The TV switches straight away.
         </Text>
         {activeCollection && activeImages.length === 0 && (
           <Alert tone="warning" title="Nothing to show">
@@ -77,6 +74,7 @@ function PlayingCard() {
           </Alert>
         )}
       </div>
+      <WatchHereButton />
     </Card>
   )
 }
@@ -304,6 +302,16 @@ function CollectionsCard() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Collection | null>(null)
   const [deleting, setDeleting] = useState<Collection | null>(null)
+  const [acting, setActing] = useState<Collection | null>(null)
+
+  const showOnTv = (collection: Collection) => {
+    if (!setActiveCollection(collection.id)) {
+      notify('playing', NOT_CONNECTED)
+      return
+    }
+    setActing(null)
+    notify('playing', { tone: 'success', title: `Now showing “${collection.name}”` })
+  }
 
   const openNew = () => {
     setEditing(null)
@@ -339,35 +347,35 @@ function CollectionsCard() {
           {collections.map((c) => {
             const count = countIn(images, c.id)
             const playing = slideshowState.activeCollectionId === c.id
+            const cover = images
+              .filter((img) => img.collectionIds?.includes(c.id))
+              .sort((x, y) => y.uploadedAt.localeCompare(x.uploadedAt))[0]
             return (
-              <li key={c.id} className={settings.collectionRow}>
-                <span className={settings.collectionName}>
-                  <Text as="span" weight="medium" lineClamp={1}>
-                    {c.name}
-                  </Text>
-                  <Text as="span" size="sm" tone="secondary">
-                    {plural(count, 'photo')}
-                    {playing ? ' · playing now' : ''}
-                  </Text>
-                </span>
-                <Menu.FromSections
-                  trigger={<IconButton icon="moreHorizontal" appearance="outline" aria-label={`Actions for ${c.name}`} />}
-                  sections={[
-                    {
-                      items: [
-                        {
-                          id: 'rename',
-                          label: 'Rename',
-                          onAction: () => {
-                            setEditing(c)
-                            setFormOpen(true)
-                          },
-                        },
-                        { id: 'delete', label: 'Delete…', danger: true, onAction: () => setDeleting(c) },
-                      ],
-                    },
-                  ]}
-                />
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className={settings.collectionRow}
+                  aria-haspopup="dialog"
+                  onClick={() => setActing(c)}
+                >
+                  <span className={settings.collectionCover} aria-hidden="true">
+                    {cover ? (
+                      <img src={`/api/images/${encodeURIComponent(cover.id)}/thumb?v=sq600`} alt="" loading="lazy" />
+                    ) : (
+                      <Icon>{folderGlyph}</Icon>
+                    )}
+                  </span>
+                  <span className={settings.collectionName}>
+                    <Text as="span" weight="medium" lineClamp={1}>
+                      {c.name}
+                    </Text>
+                    <Text as="span" size="sm" tone="secondary">
+                      {plural(count, 'photo')}
+                      {playing ? ' · on the TV' : ''}
+                    </Text>
+                  </span>
+                  <Icon name="chevronRight" />
+                </button>
               </li>
             )
           })}
@@ -379,6 +387,55 @@ function CollectionsCard() {
       </Button>
 
       <CollectionForm open={formOpen} onOpenChange={setFormOpen} editing={editing} />
+
+      <Sheet open={acting !== null} onOpenChange={(open) => !open && setActing(null)} title={acting?.name ?? 'Collection'}>
+        {acting && (
+          <>
+            {acting.description && (
+              <Text size="sm" tone="secondary">
+                {acting.description}
+              </Text>
+            )}
+            <Button
+              size="lg"
+              tone="accent"
+              appearance="solid"
+              className={fullWidth}
+              disabled={slideshowState.activeCollectionId === acting.id}
+              onClick={() => showOnTv(acting)}
+            >
+              {slideshowState.activeCollectionId === acting.id ? 'Showing on the TV now' : 'Show on the TV'}
+            </Button>
+            <Button
+              size="lg"
+              appearance="outline"
+              className={fullWidth}
+              onClick={() => {
+                setEditing(acting)
+                setActing(null)
+                setFormOpen(true)
+              }}
+            >
+              Rename
+            </Button>
+            <div className={sheet.footer}>
+              <Button
+                size="lg"
+                tone="danger"
+                appearance="ghost"
+                className={fullWidth}
+                onClick={() => {
+                  setDeleting(acting)
+                  setActing(null)
+                }}
+              >
+                <Icon>{trashGlyph}</Icon>
+                Delete collection
+              </Button>
+            </div>
+          </>
+        )}
+      </Sheet>
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialog.Popup>

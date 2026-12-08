@@ -150,18 +150,23 @@ export const page = {
   }),
   photosArea: style('photos-area', { [media.wide]: { gridArea: 'photos' } }),
   slideshowArea: style('slideshow-area', { [media.wide]: { gridArea: 'slideshow' } }),
-  /** Desktop: the frame's cards sit three across under their heading. */
   frameArea: style('frame-area', {
-    // Balanced columns, so cards of different heights don't leave holes.
+    // Three columns: Orientation (the tallest) runs down the middle beside two rows of short cards.
     [media.wide]: {
       gridArea: 'frame',
-      display: 'block',
-      columns: 3,
-      columnGap: t.space.md,
+      display: 'grid',
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+      gridTemplateAreas: '"title title title" "screen orientation appearance" "update orientation remote"',
+      gap: t.space.md,
       paddingTop: t.space.xl,
       borderTop: `${t.borderWidth.default} solid ${t.color.border.default}`,
-      '& > *': { breakInside: 'avoid', marginBottom: t.space.md },
-      '& > h2': { columnSpan: 'all' },
+      '& > h2': { gridArea: 'title' },
+    },
+  }),
+  /** Desktop: the slideshow column stays in view beside a long grid, when it fits the window. */
+  sticky: style('sticky', {
+    [media.wide]: {
+      '&[data-fits]': { position: 'sticky', top: `calc(${t.size.nav.bar} + ${t.space.lg})` },
     },
   }),
   sectionHeader: style('section-header', {
@@ -192,6 +197,18 @@ export const connection = {
     zIndex: 30,
     marginBottom: t.space.md,
   }),
+}
+
+/** One Frame card's place in the desktop grid; the card fills it so rows line up. */
+const frameSlot = (area: string) =>
+  style(`frame-slot-${area}`, { [media.wide]: { gridArea: area, display: 'grid' } })
+
+export const frameSlots = {
+  screen: frameSlot('screen'),
+  orientation: frameSlot('orientation'),
+  appearance: frameSlot('appearance'),
+  update: frameSlot('update'),
+  remote: frameSlot('remote'),
 }
 
 // ── Phone tab bar + floating upload button ────────────────────────────────────
@@ -259,7 +276,10 @@ export const fab = style('fab', {
   zIndex: 39,
   right: gutter(safeRight),
   bottom: `calc(${TAB_BAR_HEIGHT} + ${t.space.md} + ${safeBottom})`,
+  width: '3.5rem',
+  height: '3.5rem',
   boxShadow: `${t.shadow.lg}`,
+  '& svg': { width: '1.5rem', height: '1.5rem' },
   [media.wide]: { display: 'none' },
 })
 
@@ -301,20 +321,13 @@ export const nowPlaying = {
     '&:focus-visible': { outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`, outlineOffset: '2px' },
     [media.wide]: { display: 'none' },
   }),
-  summary: style('now-summary', {
-    display: 'flex',
-    alignItems: 'center',
-    gap: t.space.sm,
-    paddingBottom: t.space.md,
-    marginBottom: t.space.xs,
-    borderBottom: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
-    [`& .${nowThumb}`]: { width: '3.5rem', height: '3.5rem' },
-  }),
+  /** "Watch on this device": a quiet text button, lined up with the card's text. */
+  watch: style('now-watch', { alignSelf: 'flex-start', marginInlineStart: `calc(-1 * ${t.space.sm})` }),
 }
 
 /**
  * Photo filter chips: one scrolling row on phones (no wrapping into a second line), 44px tall
- * on touch screens. Var UI's chips are 28px, sized for pointer use.
+ * wherever the tab bar shows or on touch screens. Var UI's chips are 28px, sized for a mouse.
  */
 export const filterChips = style('filter-chips', {
   display: 'flex',
@@ -332,12 +345,12 @@ export const filterChips = style('filter-chips', {
     color: t.color.text.primary,
   },
   '& > [data-selected]': {
-    backgroundColor: t.color.tone.accent.subtleBackground,
-    boxShadow: `inset 0 0 0 1.5px ${t.color.tone.accent.foreground}`,
-    color: t.color.tone.accent.foreground,
+    backgroundColor: t.color.tone.accent.background,
+    boxShadow: 'none',
+    color: t.color.tone.accent.foregroundOnBackground,
     fontWeight: t.fontWeight.semibold,
   },
-  [media.touch]: { '& > *': { minHeight: '2.75rem', paddingInline: t.space.md } },
+  [media.thumb]: { '& > *': { minHeight: '2.75rem', paddingInline: t.space.md } },
   [media.wide]: { flexWrap: 'wrap', overflowX: 'visible', marginInline: 0, paddingInline: 0 },
 })
 
@@ -353,7 +366,9 @@ export const grid = style('photo-grid', {
   '@media (min-width: 23.75rem)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
   '@media (min-width: 40rem)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: t.space.sm },
   [media.tablet]: { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
-  '@media (min-width: 80rem)': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
+  // Beside the slideshow column there's less room: four across until the window is very wide.
+  [media.wide]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
+  '@media (min-width: 96rem)': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
 })
 
 export const tile = {
@@ -547,16 +562,12 @@ export const appearanceToggle = style('appearance-toggle', {
   }),
 })
 
-/**
- * Selected look for choice grids (orientation, time per photo): a tinted outline rather than a
- * solid fill, so the solid accent stays reserved for primary buttons.
- */
-const tintedSelection = {
+/** Selected look for choice grids (frame shape, time per photo): solid accent, like the chips. */
+const solidSelection = {
   '&[aria-pressed="true"], &[data-selected]': {
-    backgroundColor: t.color.tone.accent.subtleBackground,
-    borderColor: t.color.tone.accent.foreground,
-    boxShadow: `inset 0 0 0 1px ${t.color.tone.accent.foreground}`,
-    color: t.color.tone.accent.foreground,
+    backgroundColor: t.color.tone.accent.background,
+    borderColor: t.color.tone.accent.background,
+    color: t.color.tone.accent.foregroundOnBackground,
     fontWeight: t.fontWeight.semibold,
   },
 }
@@ -574,7 +585,7 @@ export const orientation = {
     width: '100%',
     minWidth: 0,
     height: 'auto',
-    minHeight: '5.5rem',
+    minHeight: '4.5rem',
     marginInlineStart: 0,
     marginBlockStart: 0,
     flexDirection: 'column',
@@ -583,7 +594,7 @@ export const orientation = {
     borderRadius: t.radius.md,
     fontSize: t.fontSize.sm,
     whiteSpace: 'nowrap',
-    ...tintedSelection,
+    ...solidSelection,
   }),
   glyph: style('orientation-glyph', {
     width: '2rem',
@@ -613,23 +624,67 @@ export const settings = {
     whiteSpace: 'nowrap',
     fontSize: t.fontSize.md,
     borderRadius: t.radius.md,
-    ...tintedSelection,
+    ...solidSelection,
   }),
   skeletonField: style('skeleton-field', { display: 'block', width: '100%', height: t.size.control.lg }),
   skeletonLine: style('skeleton-line', { display: 'block', width: '70%', height: '1rem' }),
   fieldRow: style('field-row', { display: 'flex', flexDirection: 'column', gap: t.space.xs }),
+  /** One collection: the whole row opens its actions. */
   collectionRow: style('collection-row', {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: t.space.sm,
-    minHeight: '3rem',
-    paddingBlock: t.space.xxs,
+    width: '100%',
+    minHeight: '3.5rem',
+    paddingBlock: t.space.xs,
+    border: 'none',
     borderBottom: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
-    '&:last-child': { borderBottom: 'none' },
+    background: 'transparent',
+    color: t.color.text.primary,
+    font: 'inherit',
+    textAlign: 'start',
+    cursor: 'pointer',
+    'li:last-child > &': { borderBottom: 'none' },
+    '& > svg, & > [data-icon]': { color: t.color.text.secondary, flexShrink: 0 },
+    '&:focus-visible': {
+      outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`,
+      outlineOffset: '2px',
+      borderRadius: t.radius.md,
+    },
+  }),
+  collectionCover: style('collection-cover', {
+    display: 'grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: '2.5rem',
+    height: '2.5rem',
+    borderRadius: t.radius.md,
+    overflow: 'hidden',
+    backgroundColor: t.color.background.subtle,
+    color: t.color.text.secondary,
+    '& > img': { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
   }),
   collectionList: style('collection-list', { listStyle: 'none', margin: 0, padding: 0, marginBottom: t.space.sm }),
-  collectionName: style('collection-name', { minWidth: 0, display: 'flex', flexDirection: 'column' }),
+  collectionName: style('collection-name', { minWidth: 0, flex: '1 1 auto', display: 'flex', flexDirection: 'column' }),
+  /** Software update: status on the left, a quiet "Check again" on the right. */
+  statusRow: style('status-row', {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: t.space.xs,
+    // The quiet button sits flush with the card's right edge; its label lines up with the padding.
+    '& > a, & > button': { flexShrink: 0, marginInlineEnd: `calc(-1 * ${t.space.sm})`, paddingInline: t.space.sm },
+  }),
+  statusText: style('status-text', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
+  okIcon: style('ok-icon', {
+    display: 'grid',
+    placeItems: 'center',
+    width: '1.25rem',
+    height: '1.25rem',
+    borderRadius: t.radius.full,
+    backgroundColor: t.color.tone.success.background,
+    color: t.color.tone.success.foregroundOnBackground,
+  }),
   dialogBody: style('dialog-body', { display: 'flex', flexDirection: 'column', gap: t.space.md }),
   dialogActions: style('dialog-actions', {
     display: 'flex',

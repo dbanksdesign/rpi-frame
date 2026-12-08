@@ -49,27 +49,9 @@ export function NowPlayingStrip({ onOpen }: { onOpen: () => void }) {
 /** Opens the slideshow on this phone or laptop. */
 export function WatchHereButton() {
   return (
-    <Button href="/slideshow" size="md" appearance="ghost">
+    <Button href="/slideshow" size="lg" appearance="ghost" className={nowPlaying.watch}>
       <Icon>{playGlyph}</Icon>
-      Watch here
+      Watch on this device
     </Button>
-  )
-}
-
-/** Head of the "What's playing" card: the photo on the TV right now. */
-export function NowPlayingSummary() {
-  const { current, title, detail, off } = useNowPlaying()
-  return (
-    <div className={nowPlaying.summary}>
-      <Thumb src={current ? thumbSrc(current.id) : null} off={off} />
-      <span className={nowPlaying.text}>
-        <Text as="span" weight="medium">
-          {title}
-        </Text>
-        <Text as="span" size="sm" tone="secondary" lineClamp={1}>
-          {detail}
-        </Text>
-      </span>
-    </div>
   )
 }
