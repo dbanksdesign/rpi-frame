@@ -16,14 +16,17 @@ export interface UploadItem {
   imageId?: string
 }
 
-const MAX_BYTES = 10 * 1024 * 1024 // matches the server's multer limit
+export const MAX_BYTES = 10 * 1024 * 1024 // matches the server's multer limit
+export const TOO_BIG = 'Bigger than 10 MB'
+export const WRONG_TYPE = 'Not a JPG, PNG, GIF or WebP photo'
+export const UNREADABLE = "Couldn't read this photo"
 const ALLOWED = /\.(jpe?g|png|gif|webp)$/i
 
 /** Reasons the server would reject a file, caught before sending it. */
 export function precheck(file: File): string | null {
   const typeOk = ALLOWED.test(file.name) && (!file.type || /image\/(jpe?g|png|gif|webp)/i.test(file.type))
-  if (!typeOk) return 'Not a JPG, PNG, GIF or WebP photo'
-  if (file.size > MAX_BYTES) return 'Bigger than 10 MB'
+  if (!typeOk) return WRONG_TYPE
+  if (file.size > MAX_BYTES) return TOO_BIG
   return null
 }
 
@@ -42,8 +45,8 @@ function sendFile(file: File, onProgress: (fraction: number) => void): Promise<{
         return
       }
       const fail = (message: string, retryable: boolean) => reject(Object.assign(new Error(message), { retryable }))
-      if (xhr.status === 413) fail('Bigger than 10 MB', false)
-      else if (xhr.status === 400 && body?.error === 'Could not process image file') fail("Couldn't read this photo", false)
+      if (xhr.status === 413) fail(TOO_BIG, false)
+      else if (xhr.status === 400 && body?.error === 'Could not process image file') fail(UNREADABLE, false)
       else if (xhr.status >= 500 && !body) fail('The frame rejected this file', true)
       else fail(body?.error ?? 'Upload failed', true)
     }
@@ -53,6 +56,32 @@ function sendFile(file: File, onProgress: (fraction: number) => void): Promise<{
     form.append('image', file)
     xhr.send(form)
   })
+}
+
+/**
+ * The upload list after picking `files`. Picked while a batch is still sending, they join the
+ * queue behind it; picked after it finished, they start a fresh list.
+ */
+export function enqueue(existing: UploadItem[], files: File[], running: boolean, stamp: number): UploadItem[] {
+  const keep = running ? existing : []
+  const added = files.map((file, i): UploadItem => {
+    const problem = precheck(file)
+    return {
+      key: `${stamp}-${keep.length + i}-${file.name}`,
+      file,
+      status: problem ? 'failed' : 'queued',
+      progress: 0,
+      error: problem ?? undefined,
+      retryable: !problem,
+      skipped: Boolean(problem),
+    }
+  })
+  return [...keep, ...added]
+}
+
+/** Files still to send or sending, in order: what the grid shows as placeholder tiles. */
+export function pendingUploads(items: UploadItem[]): UploadItem[] {
+  return items.filter((item) => item.status === 'queued' || item.status === 'uploading')
 }
 
 export interface UploadSummary {
@@ -107,21 +136,7 @@ export function useUploader(onFinished: (summary: UploadSummary) => void) {
   const start = useCallback(
     (files: File[]) => {
       if (files.length === 0) return
-      // A new batch replaces a finished one; files picked mid-upload join the queue.
-      const keep = running.current ? itemsRef.current : []
-      const added = files.map((file, i): UploadItem => {
-        const problem = precheck(file)
-        return {
-          key: `${Date.now()}-${i}-${file.name}`,
-          file,
-          status: problem ? 'failed' : 'queued',
-          progress: 0,
-          error: problem ?? undefined,
-          retryable: !problem,
-          skipped: Boolean(problem),
-        }
-      })
-      commit([...keep, ...added])
+      commit(enqueue(itemsRef.current, files, running.current, Date.now()))
       void drain()
     },
     [drain],

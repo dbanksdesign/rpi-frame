@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, IconButton, ProgressBar, Skeleton, Text } from '@var-ui/react'
+import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, IconButton, ProgressCircle, Skeleton, Text, VisuallyHidden } from '@var-ui/react'
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { photosGlyph, plusGlyph } from '../../icons'
-import { fab, filterChips, filterRow, grid, newChip, page, tile, upload } from './admin.styles'
+import { emptyTitle, fab, filterChips, filterRow, grid, newChip, page, tile, upload } from './admin.styles'
 import { CollectionForm } from './SlideshowSection'
-import type { UploadItem } from './useUploader'
+import { failureTitle, groupFailures } from './uploadFailures'
+import { pendingUploads, type UploadItem } from './useUploader'
 
 /** Filter value for photos hidden from the slideshow (collection ids are UUIDs, so no clash). */
 export const HIDDEN_FILTER = '__hidden'
@@ -21,82 +22,105 @@ interface AddPhotosButtonProps {
 
 export function AddPhotosButton({ onFiles, busy, className, size = 'md', pill }: AddPhotosButtonProps) {
   return (
-    <FileTrigger accept={ACCEPT} multiple onSelect={onFiles} disabled={busy}>
-      <Button tone="accent" appearance="solid" size={size} pill={pill} className={className} disabled={busy}>
+    <FileTrigger accept={ACCEPT} multiple onSelect={onFiles}>
+      <Button tone="accent" appearance="solid" size={size} pill={pill} className={className}>
         <Icon>{plusGlyph}</Icon>
-        {busy ? 'Uploading…' : 'Add photos'}
+        {busy ? 'Add more photos' : 'Add photos'}
       </Button>
     </FileTrigger>
   )
 }
 
-interface UploadPanelProps {
+interface UploadProblemsProps {
   items: UploadItem[]
   busy: boolean
   onRetry: () => void
   onDismiss: () => void
 }
 
-/** Live "2 of 5" progress while uploading, then a per-file summary of anything that failed. */
-function UploadPanel({ items, busy, onRetry, onDismiss }: UploadPanelProps) {
-  if (items.length === 0) return null
-  const done = items.filter((i) => i.status === 'done').length
+/**
+ * After a batch: one line per reason anything failed, what to do about it, and the file names
+ * folded away. Progress itself shows as placeholder tiles in the grid.
+ */
+function UploadProblems({ items, busy, onRetry, onDismiss }: UploadProblemsProps) {
   const failed = items.filter((i) => i.status === 'failed')
-  const current = items.find((i) => i.status === 'uploading')
-
-  if (busy) {
-    // Count only files actually being sent; skipped ones are reported in the summary.
-    const sending = items.filter((i) => !i.skipped)
-    const sent = sending.filter((i) => i.status === 'done' || i.status === 'failed').length
-    const position = Math.min(sent + 1, sending.length)
-    const value = ((sent + (current?.progress ?? 0)) / Math.max(sending.length, 1)) * 100
-    return (
-      <Card aria-live="polite">
-        <ProgressBar
-          label={`Uploading ${position} of ${sending.length}`}
-          value={value}
-          valueLabel={`${Math.round(value)}%`}
-        />
-        {current && (
-          <Text size="sm" tone="secondary" lineClamp={1}>
-            {current.file.name}
-          </Text>
-        )}
-      </Card>
-    )
-  }
-
-  if (failed.length === 0) return null
-  const canRetry = failed.some((i) => i.retryable)
+  if (busy || failed.length === 0) return null
+  const done = items.filter((i) => i.status === 'done').length
+  const groups = groupFailures(failed)
+  const retryable = failed.filter((i) => i.retryable).length
   return (
-    <Alert
-      tone="danger"
-      role="alert"
-      title={done > 0 ? `${done} added, ${failed.length} didn’t upload` : `${failed.length === 1 ? 'The photo' : `${failed.length} photos`} didn’t upload`}
-    >
-      <ul className={upload.list}>
-        {failed.map((item) => (
-          <li key={item.key} className={upload.item}>
-            <Text as="span" size="sm" weight="medium" className={upload.itemName}>
-              {item.file.name}
-            </Text>
-            <Text as="span" size="sm" tone="secondary">
-              {item.error}
-            </Text>
-          </li>
+    <Alert tone="danger" role="alert" title={failureTitle(groups, done)}>
+      <div className={upload.body}>
+        {groups.map((g) => (
+          <Text key={g.summary} as="p" size="sm">
+            {groups.length > 1 && <strong>{g.summary}. </strong>}
+            {g.advice}
+          </Text>
         ))}
-      </ul>
-      <div className={upload.actions}>
-        {canRetry && (
-          <Button size="md" tone="danger" appearance="solid" onClick={onRetry}>
-            Try again
+        <details className={upload.details}>
+          <summary>
+            <Icon name="chevronRight" size="sm" />
+            {failed.length === 1 ? 'Show the file' : `Show ${failed.length} files`}
+          </summary>
+          <ul className={upload.list}>
+            {failed.map((item) => (
+              <li key={item.key} className={upload.itemName}>
+                <Text as="span" size="sm">
+                  {item.file.name}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </details>
+        <div className={upload.actions}>
+          {retryable > 0 && (
+            // Only failures worth retrying go again; the count says how many.
+            <Button size="md" appearance="outline" onClick={onRetry}>
+              Try again ({retryable})
+            </Button>
+          )}
+          <Button size="md" appearance="ghost" onClick={onDismiss}>
+            Dismiss
           </Button>
-        )}
-        <Button size="md" appearance="outline" onClick={onDismiss}>
-          Dismiss
-        </Button>
+        </div>
       </div>
     </Alert>
+  )
+}
+
+/** A local preview of a picked file, released when the tile goes away. */
+function useObjectUrl(file: File | null) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!file) return
+    const next = URL.createObjectURL(file)
+    setUrl(next)
+    return () => {
+      URL.revokeObjectURL(next)
+      setUrl(null)
+    }
+  }, [file])
+  return url
+}
+
+/**
+ * One file on its way up, the size of a photo. Sending: the photo itself, dimmed, under a
+ * progress ring. Queued: a still clock, so only one tile looks busy.
+ */
+function UploadTile({ item }: { item: UploadItem }) {
+  const sending = item.status === 'uploading'
+  const preview = useObjectUrl(sending ? item.file : null)
+  const percent = Math.round(item.progress * 100)
+  return (
+    <li aria-hidden="true">
+      <span className={tile.uploading} data-waiting={!sending || undefined}>
+        {sending && preview && <img src={preview} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />}
+        {sending ? <ProgressCircle size="lg" value={percent} label="" /> : <Icon name="clock" size="lg" />}
+        <Text as="span" size="sm" tone="secondary">
+          {sending ? `${percent}%` : 'Waiting'}
+        </Text>
+      </span>
+    </li>
   )
 }
 
@@ -116,6 +140,28 @@ interface PhotosSectionProps {
   /** Phone-only glance at what the TV is showing. */
   nowPlaying?: ReactNode
   uploads: { items: UploadItem[]; busy: boolean; start: (files: File[]) => void; retryFailed: () => void; clear: () => void }
+}
+
+/** Whether a horizontal scroller has more content past its start or end edge (for fade cues). */
+function useScrollEdges(el: HTMLElement | null) {
+  const [edges, setEdges] = useState({ start: false, end: false })
+  useEffect(() => {
+    if (!el) return
+    const check = () => {
+      const max = el.scrollWidth - el.clientWidth
+      const next = { start: el.scrollLeft > 1, end: max - el.scrollLeft > 1 }
+      setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
+    }
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => {
+      el.removeEventListener('scroll', check)
+      observer.disconnect()
+    }
+  }, [el])
+  return edges
 }
 
 /** Whether `el` is on screen; false when there's no element (so the floating button shows). */
@@ -161,6 +207,11 @@ export function PhotosSection({
   const hiddenCount = images.filter((i) => !i.active).length
   const showChips = totalCount > 0
   const [creating, setCreating] = useState(false)
+  const pending = pendingUploads(uploads.items)
+  const sendingNow = uploads.items.filter((i) => !i.skipped && i.status !== 'failed')
+  const sentCount = sendingNow.filter((i) => i.status === 'done').length
+  const [chipRow, setChipRow] = useState<HTMLElement | null>(null)
+  const chipOverflow = useScrollEdges(chipRow)
 
   let body
   if (!hasData) {
@@ -173,22 +224,24 @@ export function PhotosSection({
         ))}
       </ul>
     )
-  } else if (totalCount === 0) {
+  } else if (totalCount === 0 && pending.length === 0) {
     body = (
       <Card>
         <EmptyState
           icon={<Icon size="lg">{photosGlyph}</Icon>}
+          className={emptyTitle}
           title="No photos yet"
           description="Add photos from your phone and they’ll start playing on the TV straight away."
           action={<AddPhotosButton onFiles={uploads.start} busy={uploads.busy} size="lg" />}
         />
       </Card>
     )
-  } else if (images.length === 0) {
+  } else if (images.length === 0 && pending.length === 0) {
     body = (
       <Card>
         <EmptyState
           icon={<Icon size="lg">{photosGlyph}</Icon>}
+          className={emptyTitle}
           title={filter === HIDDEN_FILTER ? 'No hidden photos' : `No photos in “${filterName ?? 'this collection'}” yet`}
           description={
             filter === HIDDEN_FILTER
@@ -207,13 +260,16 @@ export function PhotosSection({
     body = (
       <ul className={grid} aria-label="Photos">
         <li ref={setAddTile}>
-          <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
-            <Button appearance="ghost" className={tile.add} disabled={uploads.busy} loading={uploads.busy}>
+          <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start}>
+            <Button appearance="ghost" className={tile.add}>
               <Icon size="lg">{plusGlyph}</Icon>
-              {uploads.busy ? 'Uploading…' : 'Add photos'}
+              {uploads.busy ? 'Add more' : 'Add photos'}
             </Button>
           </FileTrigger>
         </li>
+        {pending.map((item) => (
+          <UploadTile key={item.key} item={item} />
+        ))}
         {images.map((image) => {
           const current = image.id === currentImageId
           return (
@@ -274,12 +330,17 @@ export function PhotosSection({
 
   const summary = !hasData
     ? 'Loading…'
-    : [
-        `${images.length} ${images.length === 1 ? 'photo' : 'photos'}`,
-        hiddenCount > 0 ? `${hiddenCount} hidden` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
+    : totalCount === 0
+      ? '' // the empty state below says it
+      : filter
+      ? // Filtered: "0 of 12 · Garden", so an empty filter doesn't look like an empty library.
+        `${images.length} of ${totalCount} · ${filter === HIDDEN_FILTER ? 'Hidden' : (filterName ?? 'Collection')}`
+      : [
+          `${images.length} ${images.length === 1 ? 'photo' : 'photos'}`,
+          hiddenCount > 0 ? `${hiddenCount} hidden` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
 
   return (
     <>
@@ -288,16 +349,23 @@ export function PhotosSection({
           <Heading level={2} size="lg" id="photos-heading">
             Photos
           </Heading>
-          <Text size="sm" tone="secondary">
-            {summary}
-          </Text>
+          {summary && (
+            <Text size="sm" tone="secondary">
+              {summary}
+            </Text>
+          )}
         </div>
       </div>
 
       {nowPlaying}
 
       {showChips && (
-        <div className={filterRow}>
+        <div
+          className={filterRow}
+          ref={setChipRow}
+          data-more-start={chipOverflow.start || undefined}
+          data-more-end={chipOverflow.end || undefined}
+        >
           <ChipGroup
             aria-label="Filter photos"
             className={filterChips}
@@ -317,21 +385,24 @@ export function PhotosSection({
       )}
       <CollectionForm open={creating} onOpenChange={setCreating} editing={null} />
 
-      <UploadPanel items={uploads.items} busy={uploads.busy} onRetry={uploads.retryFailed} onDismiss={uploads.clear} />
+      {/* Screen readers hear upload progress here; sighted people see it on the placeholder tiles. */}
+      <VisuallyHidden role="status">
+        {uploads.busy ? `Uploading photo ${Math.min(sentCount + 1, sendingNow.length)} of ${sendingNow.length}` : ''}
+      </VisuallyHidden>
+      <UploadProblems items={uploads.items} busy={uploads.busy} onRetry={uploads.retryFailed} onDismiss={uploads.clear} />
 
       {body}
 
       {hasData && images.length > 0 && !addTileInView && (
         // Phones: once the "Add photos" tile scrolls away, a round "+" keeps adding in thumb reach.
-        <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start} disabled={uploads.busy}>
+        <FileTrigger accept={ACCEPT} multiple onSelect={uploads.start}>
           <IconButton
             icon={plusGlyph}
-            aria-label={uploads.busy ? 'Uploading photos' : 'Add photos'}
+            aria-label="Add photos"
             tone="accent"
             appearance="solid"
             size="xl"
             pill
-            loading={uploads.busy}
             className={fab}
           />
         </FileTrigger>

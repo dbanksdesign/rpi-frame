@@ -13,8 +13,9 @@ function useNowPlaying() {
   const collection = collections.find((c) => c.id === slideshowState.activeCollectionId)
   const source = collection?.name ?? 'All photos'
   const detail = `${source} · ${shortDuration(slideshowState.duration)} each`
+  const empty = images.length === 0
   const title = isOn === false ? 'TV screen is off' : current ? 'On the TV now' : 'Nothing on the TV yet'
-  return { current, title, detail, off: isOn === false }
+  return { current, title, detail: empty ? 'Add photos to start' : detail, off: isOn === false, empty }
 }
 
 function Thumb({ src, off }: { src: string | null; off: boolean }) {
@@ -29,7 +30,23 @@ const thumbSrc = (id: string) => `/api/images/${encodeURIComponent(id)}/thumb?v=
 
 /** Phone strip at the top of Photos: a glance at the TV, tapping it opens the Slideshow tab. */
 export function NowPlayingStrip({ onOpen }: { onOpen: () => void }) {
-  const { current, title, detail, off } = useNowPlaying()
+  const { current, title, detail, off, empty } = useNowPlaying()
+  if (empty) {
+    // No photos: nothing to manage yet, so a plain status row rather than a link.
+    return (
+      <div className={nowPlaying.strip} role="status">
+        <Thumb src={null} off={off} />
+        <span className={nowPlaying.text}>
+          <Text as="span" size="sm" tone="secondary">
+            {title}
+          </Text>
+          <Text as="span" weight="medium" lineClamp={1}>
+            {detail}
+          </Text>
+        </span>
+      </div>
+    )
+  }
   return (
     <button type="button" className={nowPlaying.strip} onClick={onOpen} aria-label={`${title}: ${detail}. Slideshow settings`}>
       <Thumb src={current ? thumbSrc(current.id) : null} off={off} />

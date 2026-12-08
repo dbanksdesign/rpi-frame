@@ -92,7 +92,7 @@ function ConnectionBanner() {
           role="alert"
           title="Can’t reach the frame"
           actions={
-            <Button size="md" tone="danger" appearance="solid" onClick={reconnect}>
+            <Button size="md" appearance="outline" onClick={reconnect}>
               Try again
             </Button>
           }

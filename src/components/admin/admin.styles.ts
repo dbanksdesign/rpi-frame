@@ -228,12 +228,22 @@ export const page = {
 }
 
 export const connection = {
+  // Pinned under the header (the top of the screen on phones) on a full-bleed strip of page
+  // background, so photos scrolling underneath don't show around the banner card.
   banner: style('connection-banner', {
     position: 'sticky',
     top: `calc(${t.size.nav.bar} + ${safeTop})`,
     zIndex: 30,
-    [media.compact]: { top: `calc(${t.space.xs} + ${safeTop})` },
     marginBottom: t.space.md,
+    marginInline: `calc(-1 * ${gutter(safeLeft)})`,
+    paddingInline: gutter(safeLeft),
+    paddingBlock: t.space.xs,
+    backgroundColor: t.color.background.app,
+    [media.compact]: {
+      top: 0,
+      marginTop: `calc(-1 * (${t.space.lg} + ${safeTop}))`,
+      paddingTop: `calc(${t.space.lg} + ${safeTop})`,
+    },
   }),
 }
 
@@ -350,6 +360,7 @@ export const nowPlaying = {
     font: 'inherit',
     textAlign: 'start',
     cursor: 'pointer',
+    '&:not(button)': { cursor: 'default' },
     '& > svg, & > [data-icon]': { color: t.color.text.secondary, flexShrink: 0 },
     '&:focus-visible': { outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`, outlineOffset: '2px' },
     [media.wide]: { display: 'none' },
@@ -369,6 +380,13 @@ export const filterRow = style('filter-row', {
   scrollbarWidth: 'none',
   marginInline: `calc(-1 * ${t.space.md})`,
   paddingInline: t.space.md,
+  scrollPaddingInline: `${t.space.md}`,
+  // A soft fade on whichever edge has more chips past it, so a cut-off chip reads as "scroll".
+  '&[data-more-end]': { maskImage: 'linear-gradient(to right, #000 calc(100% - 3rem), transparent)' },
+  '&[data-more-start]': { maskImage: 'linear-gradient(to left, #000 calc(100% - 3rem), transparent)' },
+  '&[data-more-start][data-more-end]': {
+    maskImage: 'linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent)',
+  },
   [media.wide]: { flexWrap: 'wrap', overflowX: 'visible', marginInline: 0, paddingInline: 0 },
 })
 
@@ -406,7 +424,12 @@ export const newChip = style('new-chip', {
   fontWeight: t.fontWeight.medium,
   whiteSpace: 'nowrap',
   [media.thumb]: { minHeight: '2.75rem', paddingInline: t.space.md },
+  // Desktop already shows the Collections card's "New collection" right beside the grid.
+  [media.wide]: { display: 'none' },
 })
+
+/** Empty states sit in a card (secondary text); their title should read as a title. */
+export const emptyTitle = style('empty-title', { '& > h1, & > h2, & > h3': { color: t.color.text.primary } })
 
 // ── Photo grid ────────────────────────────────────────────────────────────────
 
@@ -478,6 +501,30 @@ export const tile = {
     pointerEvents: 'none',
   }),
   badgeIcon: style('tile-badge-icon', { display: 'inline-flex', alignItems: 'center', gap: t.space.xxs }),
+  /** A file on its way up: same size as a photo, with a progress ring. */
+  uploading: style('tile-uploading', {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: t.space.xs,
+    width: '100%',
+    aspectRatio: '1',
+    borderRadius: t.radius.lg,
+    backgroundColor: t.color.background.subtle,
+    position: 'relative',
+    overflow: 'hidden',
+    '& > img': {
+      position: 'absolute',
+      inset: 0,
+      width: '100%',
+      height: '100%',
+      objectFit: 'cover',
+      opacity: 0.35,
+    },
+    '& > :not(img)': { position: 'relative' },
+    '&[data-waiting]': { color: t.color.text.secondary },
+  }),
   /** "Add photos" is always the grid's first tile. */
   add: style('tile-add', {
     width: '100%',
@@ -599,7 +646,34 @@ export const upload = {
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   }),
-  actions: style('upload-actions', { display: 'flex', gap: t.space.xs, flexWrap: 'wrap', marginTop: t.space.sm }),
+  actions: style('upload-actions', { display: 'flex', gap: t.space.xs, flexWrap: 'wrap' }),
+  body: style('upload-body', { display: 'flex', flexDirection: 'column', gap: t.space.xs }),
+  /** The failed file names, folded away under a 44px "Show files" toggle. */
+  details: style('upload-details', {
+    '& > summary': {
+      display: 'flex',
+      alignItems: 'center',
+      gap: t.space.xxs,
+      listStyle: 'none',
+      minHeight: '2.75rem',
+      cursor: 'pointer',
+      fontSize: t.fontSize.sm,
+      fontWeight: t.fontWeight.medium,
+      color: t.color.text.primary,
+    },
+    '& > summary:focus-visible': {
+      outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`,
+      outlineOffset: '2px',
+      borderRadius: t.radius.sm,
+    },
+    '& > summary::-webkit-details-marker': { display: 'none' },
+    '& > summary > svg, & > summary > [aria-hidden]': {
+      transition: `transform ${t.duration.fast} ease`,
+      [media.reducedMotion]: { transition: 'none' },
+    },
+    '&[open] > summary > svg, &[open] > summary > [aria-hidden]': { transform: 'rotate(90deg)' },
+    '& > ul': { paddingBottom: t.space.xs },
+  }),
 }
 
 /**
@@ -686,6 +760,24 @@ export const settings = {
   skeletonField: style('skeleton-field', { display: 'block', width: '100%', height: t.size.control.lg }),
   skeletonLine: style('skeleton-line', { display: 'block', width: '70%', height: '1rem' }),
   fieldRow: style('field-row', { display: 'flex', flexDirection: 'column', gap: t.space.xs }),
+  /** Custom time: the number and its unit side by side, bottoms lined up. */
+  amountRow: style('amount-row', {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(7.5rem, 9rem)',
+    // Room for the input's focus ring between the two.
+    gap: t.space.sm,
+    alignItems: 'end',
+    // Let both controls shrink to their grid cells (the Select has a wide intrinsic width).
+    '& > *': { minWidth: 0, width: '100%' },
+  }),
+  /** While the number is invalid, its focus ring is the danger colour too, not the accent. */
+  amountField: style('amount-field', {
+    // The input has a wide intrinsic size; keep it (and its focus ring) inside its own cell.
+    '& input': { minWidth: 0, width: '100%', boxSizing: 'border-box' },
+    '&[data-invalid] :focus-visible, &[data-invalid] :focus, &[data-invalid]:focus-within *:focus': {
+      outlineColor: `${t.color.tone.danger.foreground}`,
+    },
+  }),
   /** One collection: the whole row opens its actions. */
   collectionRow: style('collection-row', {
     display: 'flex',

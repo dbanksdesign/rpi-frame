@@ -6,7 +6,6 @@ import {
   Card,
   Heading,
   Icon,
-  SegmentedControl,
   Select,
   Text,
   TextAreaField,
@@ -17,7 +16,7 @@ import {
 } from '@var-ui/react'
 import { useWebSocket, type Collection, type Image } from '../../context/WebSocketContext'
 import { folderGlyph, plusGlyph, trashGlyph } from '../../icons'
-import { fullWidth, optionRow, page, settings, sheet, solidSegments } from './admin.styles'
+import { fullWidth, optionRow, page, settings, sheet } from './admin.styles'
 import { api, errorMessage, jsonInit } from './api'
 import { DURATION_PRESETS, describeDuration, fromMs, toMs, validateDuration, type TimeUnit } from './duration'
 import { WatchHereButton } from './NowPlaying'
@@ -82,9 +81,9 @@ function PlayingCard() {
 // ── Time per photo ────────────────────────────────────────────────────────────
 
 const UNIT_OPTIONS = [
-  { value: 'seconds', label: 'Seconds' },
-  { value: 'minutes', label: 'Minutes' },
-  { value: 'hours', label: 'Hours' },
+  { value: 'seconds', label: 'seconds' },
+  { value: 'minutes', label: 'minutes' },
+  { value: 'hours', label: 'hours' },
 ]
 
 function DurationCard() {
@@ -166,34 +165,42 @@ function DurationCard() {
 
         {customOpen && (
           <form onSubmit={saveCustom} noValidate className={settings.fieldRow}>
-            <TextField
-              ref={amountRef}
-              size="lg"
-              label="Show each photo for"
-              inputMode="numeric"
-              enterKeyHint="done"
-              autoComplete="off"
-              value={amount}
-              onValueChange={(v) => {
-                setAmount(v)
-                setError(null)
-              }}
-              invalid={error !== null}
-              errorMessage={error ?? undefined}
-              validationBehavior="aria"
-            />
-            <SegmentedControl
-              aria-label="Unit"
-              className={solidSegments}
-              fullWidth
-              size="lg"
-              value={unit}
-              onValueChange={(v) => {
-                if (v) setUnit(v as TimeUnit)
-                setError(null)
-              }}
-              options={UNIT_OPTIONS}
-            />
+            {/* "Show each photo for [ 3 ] [seconds ▾]": number and unit read as one phrase. */}
+            <div className={settings.amountRow}>
+              <TextField
+                ref={amountRef}
+                size="lg"
+                label="Show each photo for"
+                inputMode="numeric"
+                enterKeyHint="done"
+                autoComplete="off"
+                value={amount}
+                onValueChange={(v) => {
+                  setAmount(v)
+                  setError(null)
+                }}
+                invalid={error !== null}
+                aria-describedby={error ? 'custom-time-error' : undefined}
+                validationBehavior="aria"
+                className={settings.amountField}
+              />
+              <Select
+                renderOption={(option) => <span className={optionRow}>{option.label}</span>}
+                size="lg"
+                aria-label="Unit"
+                value={unit}
+                onValueChange={(v) => {
+                  if (typeof v === 'string') setUnit(v as TimeUnit)
+                  setError(null)
+                }}
+                options={UNIT_OPTIONS}
+              />
+            </div>
+            {error && (
+              <Text id="custom-time-error" size="sm" tone="danger" role="alert">
+                {error}
+              </Text>
+            )}
             <Button type="submit" size="lg" tone="accent" appearance="solid" className={fullWidth}>
               Save time
             </Button>
