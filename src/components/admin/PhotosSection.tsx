@@ -3,7 +3,7 @@ import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading
 import type { Collection, Image } from '../../context/WebSocketContext'
 import { photosGlyph, plusGlyph } from '../../icons'
 import { emptyTitle, fab, filterChips, filterRow, grid, newChip, page, tile, upload } from './admin.styles'
-import { CollectionForm } from './SlideshowSection'
+import { CollectionForm } from './SlideshowCards'
 import { failureTitle, groupFailures } from './uploadFailures'
 import { pendingUploads, type UploadItem } from './useUploader'
 

@@ -1,121 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
-import { Banner, Button, Spinner, useMediaQuery } from '@var-ui/react'
+import { useNavigate } from 'react-router-dom'
 import { cx } from 'typestyles'
-import { useWebSocket, type Image } from '../context/WebSocketContext'
-import { photosGlyph, slidersGlyph, screenGlyph } from '../icons'
-import { connection, page } from './admin/admin.styles'
-import { BottomTabs } from './admin/BottomTabs'
-import { notify, NOT_CONNECTED } from './admin/notify'
-import { WIDE_QUERY } from './admin/Sheet'
-import { api, errorMessage } from './admin/api'
-import { FrameSection } from './admin/FrameSection'
-import { NowPlayingStrip } from './admin/NowPlaying'
-import { PhotoSheet } from './admin/PhotoSheet'
-import { HIDDEN_FILTER, PhotosSection } from './admin/PhotosSection'
-import { SlideshowSection } from './admin/SlideshowSection'
-import { useUploader, type UploadSummary } from './admin/useUploader'
-
-type Tab = 'photos' | 'slideshow' | 'frame'
-const TABS: Tab[] = ['photos', 'slideshow', 'frame']
-
-function readTab(): Tab {
-  const hash = window.location.hash.slice(1)
-  return (TABS as string[]).includes(hash) ? (hash as Tab) : 'photos'
-}
-
-/** The phone tab, kept in the URL hash so a reload (or the back button) lands in the same place. */
-function useTab() {
-  const [tab, setTabState] = useState<Tab>(readTab)
-  useEffect(() => {
-    const onHash = () => setTabState(readTab())
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-  const setTab = useCallback((next: Tab) => {
-    setTabState(next)
-    window.history.replaceState(null, '', next === 'photos' ? window.location.pathname : `#${next}`)
-    window.scrollTo({ top: 0 })
-  }, [])
-  return [tab, setTab] as const
-}
-
-/**
- * True while `el` fits in the window below the header, so a sticky column never hides its own
- * bottom (the custom time form can make the Slideshow column taller than a short window).
- */
-function useFitsWindow(el: HTMLElement | null, reserve: number) {
-  const [fits, setFits] = useState(false)
-  useEffect(() => {
-    if (!el) return
-    const check = () => setFits(el.offsetHeight + reserve <= window.innerHeight)
-    check()
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
-    window.addEventListener('resize', check)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', check)
-    }
-  }, [el, reserve])
-  return fits
-}
-
-/** Header height plus the gaps above and below the sticky column. */
-const STICKY_RESERVE_PX = 128
-
-const GIVE_UP_MS = 15_000
-
-/** Slim, non-blocking notice while the live connection is down. The page keeps its last state. */
-function ConnectionBanner() {
-  const { status, hasData, disconnectedSince, reconnect } = useWebSocket()
-  const [now, setNow] = useState(() => Date.now())
-  const [mountedAt] = useState(() => Date.now())
-  const down = status !== 'open'
-
-  useEffect(() => {
-    if (!down) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [down])
-
-  if (!down) return null
-  const since = disconnectedSince ?? mountedAt
-  const stuck = now - since > GIVE_UP_MS
-
-  if (!stuck && !hasData) return null // first load: the skeleton grid says enough
-
-  return (
-    <div className={connection.banner}>
-      {stuck ? (
-        <Banner
-          tone="danger"
-          role="alert"
-          title="Can’t reach the frame"
-          actions={
-            <Button size="md" appearance="outline" onClick={reconnect}>
-              Try again
-            </Button>
-          }
-        >
-          Check it’s switched on and your phone is on the same WiFi.
-        </Banner>
-      ) : (
-        <Banner tone="warning" role="status" icon={<Spinner size="sm" tone="warning" label="" />}>
-          Reconnecting to the frame… Changes may not reach it until it’s back.
-        </Banner>
-      )}
-    </div>
-  )
-}
+import { useWebSocket, type Image } from '../../../context/WebSocketContext'
+import { page } from '../admin.styles'
+import { notify, NOT_CONNECTED } from '../notify'
+import { api, errorMessage } from '../api'
+import { NowPlayingStrip } from '../NowPlaying'
+import { PhotoSheet } from '../PhotoSheet'
+import { HIDDEN_FILTER, PhotosSection } from '../PhotosSection'
+import { CollectionsCard } from '../SlideshowCards'
+import { useUploader, type UploadSummary } from '../useUploader'
 
 const NEW_BADGE_MS = 20_000
 
-function Admin() {
+function PhotosPage() {
+  const navigate = useNavigate()
   const { hasData, images, collections, slideshowState, setCurrentImage } = useWebSocket()
-  const [tab, setTab] = useTab()
-  const wide = useMediaQuery(WIDE_QUERY)
-  const [slideshowEl, setSlideshowEl] = useState<HTMLElement | null>(null)
-  const slideshowFits = useFitsWindow(wide ? slideshowEl : null, STICKY_RESERVE_PX)
   const [filter, setFilter] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -176,7 +76,7 @@ function Admin() {
     if (ids.length > 0) {
       setNewIds(new Set(ids))
       setTimeout(() => setNewIds(new Set()), NEW_BADGE_MS)
-      document.getElementById('photos')?.scrollIntoView({ block: 'start' })
+      window.scrollTo({ top: 0 })
     }
     if (failed.length === 0 && done.length > 0) {
       notify('upload', {
@@ -192,10 +92,10 @@ function Admin() {
   const startUpload = (files: File[]) => {
     setFilter('')
     uploader.start(files)
-    document.getElementById('photos')?.scrollIntoView({ block: 'start' })
+    window.scrollTo({ top: 0 })
   }
 
-  // Desktop: drop photos anywhere on the Photos column.
+  // Desktop: drop photos anywhere on the page.
   const [dragging, setDragging] = useState(false)
   const dropHandlers = {
     onDragOver: (e: DragEvent) => {
@@ -294,30 +194,13 @@ function Admin() {
     }
   }
 
-  // Phones show one section at a time as tab panels; desktop shows them all as plain sections.
-  const areas: Record<Tab, string> = { photos: page.photosArea, slideshow: page.slideshowArea, frame: page.frameArea }
-  const panel = (name: Tab) => {
-    const className = cx(page.panel, areas[name], name !== 'photos' && page.settingsPanel)
-    return wide
-      ? { id: name, className, 'aria-labelledby': `${name}-heading` }
-      : {
-          id: name,
-          className,
-          role: 'tabpanel',
-          'aria-labelledby': `tab-${name}`,
-          'data-current': tab === name || undefined,
-          hidden: tab !== name,
-        }
-  }
-
   return (
     <>
-      <ConnectionBanner />
-      <div className={page.layout}>
+      <div className={page.photos}>
         <section
-          {...panel('photos')}
+          aria-labelledby="photos-heading"
           {...dropHandlers}
-          className={cx(panel('photos').className, page.dropTarget)}
+          className={cx(page.panel, page.dropTarget)}
           data-dragging={dragging || undefined}
         >
           <PhotosSection
@@ -332,21 +215,17 @@ function Admin() {
             newIds={newIds}
             pendingIds={pendingIds}
             onOpen={openPhoto}
-            nowPlaying={<NowPlayingStrip onOpen={() => setTab('slideshow')} />}
+            nowPlaying={<NowPlayingStrip onOpen={() => navigate('/manage/display')} />}
             uploads={{ ...uploader, start: startUpload }}
           />
         </section>
-        <section
-          {...panel('slideshow')}
-          ref={setSlideshowEl}
-          className={cx(panel('slideshow').className, page.sticky)}
-          data-fits={slideshowFits || undefined}
-        >
-          <SlideshowSection />
-        </section>
-        <section {...panel('frame')}>
-          <FrameSection />
-        </section>
+        {hasData && (
+          // Starts level with the page title: lining it up with the grid would mean guessing the
+          // height of the summary line and filter chips above it, which both vary.
+          <section className={page.panel} aria-label="Collections">
+            <CollectionsCard />
+          </section>
+        )}
       </div>
 
       <PhotoSheet
@@ -361,17 +240,8 @@ function Admin() {
         onDelete={(img) => void deletePhoto(img)}
       />
 
-      <BottomTabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: 'photos', label: 'Photos', icon: photosGlyph },
-          { value: 'slideshow', label: 'Slideshow', icon: slidersGlyph },
-          { value: 'frame', label: 'Frame', icon: screenGlyph },
-        ]}
-      />
     </>
   )
 }
 
-export default Admin
+export default PhotosPage

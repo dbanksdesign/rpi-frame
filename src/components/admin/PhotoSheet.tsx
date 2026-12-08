@@ -125,7 +125,7 @@ export function PhotoSheet({
               Collections
             </Text>
             <Text size="sm" tone="secondary">
-              Make a collection in the Slideshow tab to group photos, like “Holidays”.
+              Make a collection under Collections on this page to group photos, like “Holidays”.
             </Text>
           </div>
         )}

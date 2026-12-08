@@ -2,46 +2,26 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useHref, useLocation, useNavigate } from 'react-router-dom'
 import { RouterProvider } from 'react-aria-components'
 import { defaultIcons } from '@var-ui/icons'
-import { Button, DesignSystemProvider, Icon, IconProvider, Spinner, ToastProvider, useMediaQuery } from '@var-ui/react'
+import { Button, DesignSystemProvider, Icon, IconProvider, ToastProvider, useMediaQuery } from '@var-ui/react'
 import { WebSocketProvider } from './context/WebSocketContext'
 import { DisplayProvider, useDisplay } from './context/DisplayContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import { useSetupState } from './setup/useSetupState'
 import { useVersionReload } from './update/useVersionReload'
 import { COLOR_MODE } from './theme/colorModeConfig'
-import { frameGlyph } from './icons'
-import { header, page, toastRegion } from './components/admin/admin.styles'
+import { toastRegion } from './components/admin/admin.styles'
+import { AdminLayout, ManageIndex } from './components/admin/AdminLayout'
 import { displayBlanket, offlineBanner, slideshowExit } from './components/frame.styles'
 import { COMPACT_QUERY } from './theme/typestyles'
 
-// Route-level code splitting: the frame never downloads the admin screens (and the phone never
-// downloads Setup). Both still share the React and Var UI vendor chunks and the one stylesheet.
+// Route-level code splitting: the frame never downloads the admin pages (and the phone never
+// downloads Setup), and each admin page loads on first visit. All still share the React and
+// Var UI vendor chunks and the one stylesheet.
 const Slideshow = lazy(() => import('./components/Slideshow'))
-const Admin = lazy(() => import('./components/Admin'))
+const PhotosPage = lazy(() => import('./components/admin/pages/PhotosPage'))
+const DisplayPage = lazy(() => import('./components/admin/pages/DisplayPage'))
+const FramePage = lazy(() => import('./components/admin/pages/FramePage'))
 const Setup = lazy(() => import('./components/Setup'))
-
-function AdminHeader() {
-  return (
-    <header className={header.root}>
-      <div className={header.inner}>
-        <div className={header.brand}>
-          <span className={header.mark} aria-hidden="true">
-            <Icon size="md">{frameGlyph}</Icon>
-          </span>
-          <h1 className={header.title}>Photo Frame</h1>
-        </div>
-      </div>
-    </header>
-  )
-}
-
-function AdminLoading() {
-  return (
-    <div className={page.loading}>
-      <Spinner label="Loading" />
-    </div>
-  )
-}
 
 const EXIT_HIDE_MS = 3000
 
@@ -96,33 +76,26 @@ function AppContent() {
       <>
         <ErrorBoundary>
           <Suspense fallback={null}>
-            <Slideshow onShowNav={() => navigate('/manage')} />
+            <Slideshow onShowNav={() => navigate('/manage/photos')} />
           </Suspense>
         </ErrorBoundary>
         {setup.state?.showOfflineBanner && <div className={offlineBanner}>No WiFi — showing saved photos</div>}
         {displayOn === false && <div className={displayBlanket} />}
-        <SlideshowExit onExit={() => navigate('/manage')} />
+        <SlideshowExit onExit={() => navigate('/manage/photos')} />
       </>
     )
   }
 
   return (
-    <>
-      <AdminHeader />
-      <main className={page.root} id="main">
-        <Routes>
-          <Route
-            path="/manage"
-            element={
-              <Suspense fallback={<AdminLoading />}>
-                <Admin />
-              </Suspense>
-            }
-          />
-          <Route path="*" element={<Navigate to="/manage" replace />} />
-        </Routes>
-      </main>
-    </>
+    <Routes>
+      <Route path="/manage" element={<AdminLayout />}>
+        <Route index element={<ManageIndex />} />
+        <Route path="photos" element={<PhotosPage />} />
+        <Route path="display" element={<DisplayPage />} />
+        <Route path="frame" element={<FramePage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/manage/photos" replace />} />
+    </Routes>
   )
 }
 

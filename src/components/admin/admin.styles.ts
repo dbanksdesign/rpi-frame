@@ -84,8 +84,6 @@ export const header = {
     backgroundColor: `color-mix(in oklch, ${t.color.background.surface} 92%, transparent)`,
     backdropFilter: 'saturate(1.4) blur(12px)',
     borderBottom: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
-    // Phones and tablets: each tab's own title heads the page, so the brand bar only cost space.
-    [media.compact]: { display: 'none' },
   }),
   inner: style('header-inner', {
     maxWidth,
@@ -129,6 +127,39 @@ export const header = {
     gap: t.space.xs,
     flexShrink: 0,
   }),
+  /** Desktop page links; phones use the bottom tab bar instead. */
+  nav: style('header-nav', {
+    display: 'flex',
+    alignSelf: 'stretch',
+    gap: `${t.space.xxs}`,
+    flex: '1 1 auto',
+    marginInlineStart: `${t.space.lg}`,
+    [media.compact]: { display: 'none' },
+  }),
+  link: style('header-link', {
+    display: 'flex',
+    alignItems: 'center',
+    gap: t.space.xs,
+    paddingInline: t.space.sm,
+    position: 'relative',
+    color: t.color.text.secondary,
+    fontWeight: t.fontWeight.medium,
+    textDecoration: 'none',
+    borderRadius: t.radius.md,
+    '&:hover': { color: t.color.text.primary },
+    '&[aria-current="page"]': { color: t.color.text.primary },
+    '&[aria-current="page"]::after': {
+      content: '""',
+      position: 'absolute',
+      left: t.space.sm,
+      right: t.space.sm,
+      bottom: 0,
+      height: '2px',
+      borderRadius: '2px 2px 0 0',
+      backgroundColor: t.color.tone.accent.foreground,
+    },
+    '&:focus-visible': { outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`, outlineOffset: '-6px' },
+  }),
 }
 
 // ── Page layout ───────────────────────────────────────────────────────────────
@@ -137,7 +168,7 @@ export const page = {
   root: style('page', {
     maxWidth,
     margin: '0 auto',
-    paddingTop: `calc(${t.space.lg} + ${safeTop})`,
+    paddingTop: t.space.lg,
     paddingLeft: gutter(safeLeft),
     paddingRight: gutter(safeRight),
     paddingBottom: `calc(${t.space.xxl} + ${safeBottom})`,
@@ -147,65 +178,52 @@ export const page = {
     },
     [media.wide]: { paddingTop: t.space.xl },
   }),
-  layout: style('layout', {
-    // Phones and tablets show one section at a time; keep it readable on a tablet.
-    [media.compact]: { maxWidth: '44rem', margin: '0 auto' },
+  /** One page's content: a column of cards under the page title. */
+  panel: style('panel', {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: t.space.md,
+    minWidth: 0,
+  }),
+  /** Photos: the library, with collections beside it on desktop and below it on phones. */
+  photos: style('photos-page', {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: t.space.xl,
+    [media.compact]: { maxWidth: '44rem', marginInline: 'auto' },
     [media.tablet]: { maxWidth: '58rem' },
-    // Desktop: photos beside the slideshow controls, frame settings in a full-width row below.
     [media.wide]: {
       display: 'grid',
-      gridTemplateColumns: 'minmax(0, 1fr) 24rem',
-      gridTemplateAreas: '"photos slideshow" "frame frame"',
+      gridTemplateColumns: 'minmax(0, 1fr) 22rem',
       columnGap: t.space.xl,
-      rowGap: t.space.xxl,
       alignItems: 'start',
     },
   }),
-  /** Desktop drag-and-drop: the photos column lights up while files are dragged over it. */
+  /** Settings-style pages: one centred column of cards. */
+  narrow: style('narrow-page', { width: '100%', maxWidth: '40rem', marginInline: 'auto' }),
+  /** Display: the preview beside its controls on desktop, stacked on phones. */
+  display: style('display-page', {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: t.space.md,
+    [media.compact]: { maxWidth: '40rem', marginInline: 'auto' },
+    [media.wide]: {
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr) 24rem',
+      gridTemplateRows: 'auto 1fr',
+      columnGap: t.space.xl,
+      rowGap: t.space.md,
+      alignItems: 'start',
+      '& > h2': { gridColumn: '1 / -1' },
+    },
+  }),
+  /** Desktop drag-and-drop: the photos page lights up while files are dragged over it. */
   dropTarget: style('drop-target', {
     borderRadius: t.radius.lg,
     '&[data-dragging]': {
       outline: `2px dashed ${t.color.tone.accent.foreground}`,
       outlineOffset: `${t.space.xs}`,
       backgroundColor: `${t.color.tone.accent.subtleBackground}`,
-    },
-  }),
-  panel: style('panel', {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: t.space.md,
-    minWidth: 0,
-    scrollMarginTop: `calc(${t.size.nav.bar} + ${t.space.md})`,
-    [media.compact]: {
-      // No header bar here, so only clear the notch.
-      scrollMarginTop: safeTop,
-      '&:not([data-current])': { display: 'none' },
-    },
-  }),
-  /** Slideshow and Frame sections: one centred column on a tablet, like a settings page. */
-  settingsPanel: style('settings-panel', {
-    [media.tablet]: { width: '100%', maxWidth: '40rem', marginInline: 'auto' },
-  }),
-  photosArea: style('photos-area', { [media.wide]: { gridArea: 'photos' } }),
-  slideshowArea: style('slideshow-area', { [media.wide]: { gridArea: 'slideshow' } }),
-  frameArea: style('frame-area', {
-    // Two balanced columns that read top to bottom, left then right (the same order as on a
-    // phone); every card keeps its own height and the same gap below it.
-    [media.wide]: {
-      gridArea: 'frame',
-      display: 'block',
-      columns: 2,
-      columnGap: t.space.md,
-      paddingTop: t.space.xl,
-      borderTop: `${t.borderWidth.default} solid ${t.color.border.default}`,
-      '& > h2': { columnSpan: 'all', marginBottom: t.space.md },
-      '& > div': { breakInside: 'avoid', marginBottom: t.space.md },
-    },
-  }),
-  /** Desktop: the slideshow column stays in view beside a long grid, when it fits the window. */
-  sticky: style('sticky', {
-    [media.wide]: {
-      '&[data-fits]': { position: 'sticky', top: `calc(${t.size.nav.bar} + ${t.space.lg})` },
     },
   }),
   sectionHeader: style('section-header', {
@@ -241,11 +259,65 @@ export const connection = {
     paddingInline: gutter(safeLeft),
     paddingBlock: t.space.xs,
     backgroundColor: t.color.background.app,
-    [media.compact]: {
-      top: 0,
-      marginTop: `calc(-1 * (${t.space.lg} + ${safeTop}))`,
-      paddingTop: `calc(${t.space.lg} + ${safeTop})`,
-    },
+  }),
+}
+
+// ── Display preview ───────────────────────────────────────────────────────────
+
+export const preview = {
+  stack: style('preview-stack', { display: 'flex', flexDirection: 'column', gap: t.space.sm }),
+  /** The frame's screen, at its real proportions. Always black, like the frame. */
+  screen: style('preview-screen', {
+    position: 'relative',
+    overflow: 'hidden',
+    width: '100%',
+    aspectRatio: '16 / 9',
+    borderRadius: t.radius.md,
+    backgroundColor: '#000',
+    border: `${t.borderWidth.default} solid ${t.color.border.default}`,
+    display: 'grid',
+    placeItems: 'center',
+    '&[data-shape="portrait"]': { aspectRatio: '9 / 16', width: 'auto', height: 'min(70dvh, 40rem)', maxWidth: '100%', marginInline: 'auto' },
+    '&[data-off] > [data-picture]': { filter: 'grayscale(1) brightness(0.35)' },
+  }),
+  picture: style('preview-picture', { position: 'absolute', inset: 0 }),
+  photo: style('preview-photo', {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    '&[data-fit="contain"]': { objectFit: 'contain', zIndex: 1 },
+  }),
+  /** Same blurred fill the frame shows behind a photo that doesn't match its shape. */
+  backdrop: style('preview-backdrop', {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    filter: 'blur(24px) brightness(0.55)',
+    transform: 'scale(1.1)',
+  }),
+  placeholder: style('preview-placeholder', {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: t.space.xs,
+    padding: t.space.md,
+    textAlign: 'center',
+    color: 'rgb(255 255 255 / 0.7)',
+    '& *': { color: 'inherit' },
+  }),
+  offLabel: style('preview-off', {
+    position: 'absolute',
+    zIndex: 2,
+    paddingBlock: t.space.xxs,
+    paddingInline: t.space.sm,
+    borderRadius: t.radius.full,
+    backgroundColor: 'rgb(0 0 0 / 0.7)',
+    color: '#fff',
+    '& *': { color: 'inherit' },
   }),
 }
 
@@ -291,8 +363,9 @@ export const tab = style('tab', {
   fontWeight: t.fontWeight.medium,
   cursor: 'pointer',
   position: 'relative',
-  '&[aria-selected="true"]': { color: t.color.tone.accent.foreground },
-  '&[aria-selected="true"]::after': {
+  textDecoration: 'none',
+  '&[aria-current="page"]': { color: t.color.tone.accent.foreground },
+  '&[aria-current="page"]::after': {
     content: '""',
     position: 'absolute',
     top: 0,
@@ -347,7 +420,7 @@ const nowThumb = style('now-thumb', {
 export const nowPlaying = {
   thumb: nowThumb,
   text: style('now-text', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
-  /** Tappable row on the phone's Photos tab. */
+  /** Tappable row at the top of the phone's Photos page. */
   strip: style('now-strip', {
     display: 'flex',
     alignItems: 'center',
@@ -677,23 +750,6 @@ export const upload = {
     '& > ul': { paddingBottom: t.space.xs },
   }),
 }
-
-/**
- * ColorModeToggle fills its card. It renders a SegmentedControl but doesn't pass `fullWidth`
- * through, so mirror that variant here. In dark mode the selected segment gets a lighter plate
- * so the choice reads at a glance.
- */
-/** Segmented controls: the selected segment uses the same solid accent as the other choices. */
-export const solidSegments = style('solid-segments', {
-  '&::after': { backgroundColor: t.color.tone.accent.background, boxShadow: 'none' },
-  '& > [data-selected], & > [data-selected]:hover': { color: t.color.tone.accent.foregroundOnBackground },
-})
-
-export const appearanceToggle = style('appearance-toggle', {
-  display: 'flex',
-  width: '100%',
-  '& > *': { flex: '1 1 0', minWidth: 0 },
-})
 
 /** Selected look for choice grids (frame shape, time per photo): solid accent, like the chips. */
 const solidSelection = {
