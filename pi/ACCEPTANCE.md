@@ -47,29 +47,61 @@ also in RAM, everything is lost at the next power cut. The installer sets
 
 ### 1.1 Prepare the card (SPARE CARD ONLY)
 
-- [ ] Flash Raspberry Pi OS **64-bit with desktop, bookworm** with Raspberry Pi Imager. In Imager
+- [ ] Flash Raspberry Pi OS **64-bit with desktop, trixie** with Raspberry Pi Imager. In Imager
   set a user and your WiFi. Do not enable SSH there.
-- [ ] Boot once so the OS grows the root partition. Then, with the card in another Linux machine,
-  shrink the root partition so at least 2 GiB is unallocated after it (GParted, or the CLI steps
-  in `pi/README.md`, "One-time manual step"). Leave the space **unallocated** so the installer's
-  create-partition path is what gets tested.
-- [ ] On the Pi, `lsblk` shows the root partition with free space after it and no `FRAMEDATA`
-  partition yet.
+- [ ] **Before the first boot**: take the card out and put it back in, open `cmdline.txt` on the
+  `bootfs` volume, delete the word `resize` (one long line; change nothing else), save, eject
+  (`pi/README.md`, "One-time manual step"). Do not create any partition: the installer's
+  grow-root and create-partition paths are what gets tested.
+- [ ] Boot. On the Pi, `lsblk` shows the root partition at about 5 GiB, `df -h /` shows it
+  nearly full, and `sudo sfdisk -F /dev/mmcblk0` shows the rest of the card unallocated after
+  it. `cat /proc/cmdline` has no `resize`. No `FRAMEDATA` partition yet.
+- [ ] Note what Imager left, for 1.2: `ls /etc/netplan` (expect `90-NM-*.yaml` files),
+  `nmcli -f NAME,FILENAME connection show` (WiFi loaded from `/run/NetworkManager/...netplan-*`),
+  `ls /boot/firmware/{user-data,network-config,meta-data}`.
 
 ### 1.2 Install
 
 - [ ] Get a release to install from. Section 7.1 publishes `v0.1.0`; use that tag. For the offline
   path, on another machine run `gh release download <tag> -R dbanksdesign/rpi-frame -D ~/rel/<tag>`
   and copy `~/rel` to the Pi.
-- [ ] `git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame` (on the branch you
-  are testing), from the **LAN**, not over Tailscale.
-- [ ] `./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints 14 steps
-  and changes nothing.
-- [ ] `./pi/install.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel --tag <tag>`
-  runs to the end. Step 4 creates the partition: it prints "creating a partition on ..." and the
-  card still works afterwards. Step 13 ends with "the server passed its health check". The last
-  line says to reboot; the installer never reboots by itself.
+- [ ] From the **LAN**, not over Tailscale:
+  `curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/<tag>/bootstrap.sh`
+  (and `bootstrap.sh.sha256`; `sha256sum -c bootstrap.sh.sha256` says OK). To test an unreleased
+  branch instead, `git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame` on that
+  branch and use `./pi/install.sh` (without `--tag` unless you pass `--release-dir`) wherever
+  this checklist says `bash bootstrap.sh`, and `./pi/` wherever it says `/usr/local/lib/photo-frame/installer/current/pi/`.
+- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints "verified
+  sha256 ...", then 14 steps, and changes nothing (`/usr/local/lib/photo-frame/installer` does
+  not exist yet).
+- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel` (or
+  without `--release-dir` to download the app too) runs to the end.
+  `ls -l /usr/local/lib/photo-frame/installer` shows `current -> <tag>` and a root-owned `<tag>/`.
+  The last lines print the handoff command as `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh ...`. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
+  MiB" and "ok: root filesystem is now ... MiB", then "creating a partition on ...", and the
+  card still works afterwards (`df -h /` shows about 16 GiB). Step 3's apt run has room.
+  Step 13 ends with "the server passed its health check". The last line says to reboot; the
+  installer never reboots by itself.
 - [ ] No `WARNING` about a kept WiFi or Tailscale file. If there is one, delete that file by hand.
+- [ ] Step 6 printed "netplan profile netplan-wlan0-... -> /etc/NetworkManager/system-connections/..."
+  and "ok: no netplan profiles left". The SSH session (over WiFi or Ethernet) did **not** drop.
+  `ls /etc/netplan` is empty. `nmcli -f NAME,FILENAME connection show` lists the WiFi with a
+  file under `/etc/NetworkManager/system-connections` (that is `/data/system/NetworkManager`).
+- [ ] Where do **new** profiles go? `sudo nmcli connection add type dummy ifname dummy9 con-name
+  acceptance-probe autoconnect no`, then `nmcli -f NAME,FILENAME connection show acceptance-probe`:
+  the file is under `/etc/NetworkManager/system-connections`, and `ls /etc/netplan` is still
+  empty. `sudo nmcli connection delete acceptance-probe`. (If it lands in `/etc/netplan`, the
+  setup page's WiFi and the Hotspot would not survive a reboot with the overlay on: stop and fix
+  `migrate_netplan` first.)
+- [ ] Step 10 printed **no** "another sshd setting overrides PasswordAuthentication" warning.
+  `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'`
+  says `no` for all three (Imager leaves `50-cloud-init.conf` with `PasswordAuthentication yes`;
+  the installer's `00-photo-frame.conf` must sort before it). From the laptop,
+  `ssh -o PubkeyAuthentication=no pi@photoframe.local` is refused without a password prompt.
+- [ ] Step 12: `/etc/cloud/cloud-init.disabled` exists and
+  `ls /boot/firmware/{user-data,network-config,meta-data}` finds none of them.
+- [ ] `cat /etc/rpi/swap.conf.d/photo-frame.conf` says `Mechanism=zram`. After the reboot in 1.3,
+  `swapon --show` lists only `/dev/zram0` (no loop device / `/var/swap`).
 - [ ] `lsblk -f` shows an ext4 partition labelled `FRAMEDATA`.
 - [ ] `ls -l /boot/firmware/cmdline.txt.photo-frame.orig` exists and `head -1` of it is the
   pre-overlay command line: no `overlayroot=` token, has `root=`, and otherwise the same as the
@@ -78,8 +110,9 @@ also in RAM, everything is lost at the next power cut. The installer sets
   token); restoring it boots writable with the overlay off. A re-run leaves it alone (a backup
   with a token, from an earlier installer version, is cleaned and the old file kept as
   `cmdline.txt.photo-frame.orig.old`).
-- [ ] Re-run the same command. It finishes again without errors and without a second partition
-  (idempotent). Fail: `pi/install.sh`, functions `step_data_partition` and `create_partition`.
+- [ ] Re-run the same command. It finishes again without errors, without growing root again and
+  without a second partition (idempotent). Fail: `pi/install.sh`, functions
+  `step_data_partition`, `grow_root`, `create_partition` and `migrate_netplan`.
 
 ### 1.3 Overlay and persistence
 
@@ -98,14 +131,16 @@ also in RAM, everything is lost at the next power cut. The installer sets
   echo ok | sudo tee /etc/acceptance-root-test.txt
   sudo reboot
   ```
+- [ ] After the reboot, `hostnamectl hostname` is still `photoframe` (cloud-init would have put
+  Imager's name back) and `ls /etc/netplan` is still empty.
 - [ ] After the reboot: `/data/acceptance-test.txt` and
   `/etc/NetworkManager/system-connections/acceptance-test.txt` **exist**. `/etc/acceptance-root-test.txt`
   **does not** (the root really is in RAM). Remove the first two with `sudo rm`.
 - [ ] `systemctl --failed` is empty. `systemctl list-units --type=mount | grep -i fail` is empty.
 - [ ] Round trip **with the installer, never the raspi-config menu** (its disable does not match
-  the `recurse=0` token): `sudo ./pi/install.sh --owner-key ~/owner.pub --writable`, `sudo reboot`:
+  the `recurse=0` token): `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable`, `sudo reboot`:
   `/proc/cmdline` has no `overlayroot=` token and `echo x | sudo tee /etc/writable-test` still
-  exists after another reboot. Remove it. Then re-run `./pi/install.sh --owner-key ~/owner.pub`
+  exists after another reboot. Remove it. Then re-run `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub`
   and `sudo reboot` to turn the overlay back on (README, "Maintaining a frame"): `/proc/cmdline`
   has `overlayroot=tmpfs:recurse=0` exactly once again. A normal run with the overlay on must
   **refuse** (preflight): confirm that message once.
@@ -113,7 +148,7 @@ also in RAM, everything is lost at the next power cut. The installer sets
 > **If this fails:** `/data` shows `overlay` or the files vanish: `pi/install.sh`,
 > `cmdline_overlay_enable` and `step_overlay`; `/boot/firmware/cmdline.txt` (first line);
 > `raspi-config nonint enable_overlayfs` (verify what it wrote). To get the card writable again,
-> use `sudo ./pi/install.sh --owner-key ~/owner.pub --writable` and reboot. If you cannot log in, edit
+> use `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable` and reboot. If you cannot log in, edit
 > `/boot/firmware/cmdline.txt` on another machine and remove every `overlayroot=tmpfs...` token,
 > or copy `cmdline.txt.photo-frame.orig` over it: that backup has no `overlayroot=` token, so the
 > frame boots writable with the overlay off (check its first line has `root=` first).
@@ -140,9 +175,12 @@ come back here after it).
 
 ### 1.5 No-partition fallback (SPARE CARD, re-flash)
 
-- [ ] Re-flash a card (or use a second spare) with **no** unallocated space and no `FRAMEDATA`.
-  Run `./pi/install.sh --owner-key ~/owner.pub --release-dir ~/rel --tag <tag>`.
-- [ ] It installs, prints the manual partition steps, and `/data` is a plain directory
+- [ ] Re-flash a card (or use a second spare) and boot it **with** `resize` left in `cmdline.txt`,
+  so the card is expanded: no unallocated space and no `FRAMEDATA`.
+  Run `bash bootstrap.sh --owner-key ~/owner.pub --release-dir ~/rel` (bootstrap.sh from section 1.2).
+- [ ] Step 2 says "not growing the root partition: it is already ... MiB" (or "no unallocated
+  space"). It installs, prints the manual partition steps (re-flash without `resize`, or shrink
+  on another machine), and `/data` is a plain directory
   (`findmnt /data` prints nothing). After a reboot `/proc/cmdline` has **no** `overlayroot` and
   the root is writable. The slideshow works.
 - [ ] Optional: `--data-partition /dev/<new partition>` on an empty partition formats and uses it;
@@ -153,7 +191,8 @@ come back here after it).
 ## 2. Kiosk, Node and sharp
 
 - [ ] `node --version` prints `v26.x`. `apt-cache policy nodejs | head -5` shows the `node_26.x`
-  NodeSource repo. `tailscale version`, `chromium-browser --version` work.
+  NodeSource repo. `tailscale version`, `chromium --version` work. `apt-cache policy tailscale`
+  shows the `pkgs.tailscale.com/stable/debian trixie` repo.
 - [ ] `getent passwd frame`; `id frame` includes `netdev`; `sudo -u frame tailscale status` does not
   say "access denied" (operator set).
 - [ ] On the LCD, after boot, with nothing touched: Chromium shows the slideshow (or the setup
@@ -163,7 +202,9 @@ come back here after it).
   `timeout: 0` and DPMS timeouts all 0 (verify the auth works; otherwise read it from a keyboard
   session). Leave the frame an hour and confirm the screen never blanks.
 - [ ] `loginctl list-sessions` shows `frame` in an X11 session; `cat /etc/lightdm/lightdm.conf.d/50-photo-frame.conf`
-  names `LXDE-pi-x`. `pgrep -a unclutter` and `pgrep -a chromium | head -1` show them running.
+  names `rpd-x` (no `@XSESSION@` left). `grep -E '^(user|autologin|greeter)-session' /etc/lightdm/lightdm.conf`
+  shows `rpd-x` and `pi-greeter-x` (raspi-config's W1), not `rpd-labwc`. `pgrep -a labwc` prints
+  nothing. `pgrep -a unclutter` and `pgrep -a chromium | head -1` show them running.
 - [ ] Kill Chromium (`sudo pkill chromium`): it comes back within about 10 s (`start.sh` loops).
 - [ ] **Display Off/On** (verify on hardware): on the admin page press the monitor button in the
   header ("Turn display off", green). The LCD goes dark, no "Failed to toggle display" alert
@@ -173,6 +214,17 @@ come back here after it).
   says "Monitor is On". Reload the admin page: the button colour still matches. A 500 / alert here means the server
   cannot read the X cookie: check `ProtectHome=read-only` and `XAUTHORITY` in
   `pi/units/photo-frame-server.service` and that `/home/frame/.Xauthority` exists.
+- [ ] **Screen orientation**: on the admin page, Slideshow Settings → Screen Orientation →
+  "Portrait". Within a couple of seconds the LCD turns and Chromium fills the tall screen (no
+  black band, nothing cut off at the edge, no orange message under the control). If the picture is
+  upside down, "Portrait (turned the other way)" fixes it. `cat /data/data/display.json` shows the
+  choice. `sudo reboot`: the frame comes back in the same orientation (start.sh applies it before
+  Chromium starts). Back to "Landscape" restores it. If Chromium keeps its old size after a live
+  change, note it: the fallback is restarting Chromium after `xrandr` (server/routes/display.ts).
+- [ ] **Photo fit**: with a landscape and a portrait photo in the slideshow, on a landscape screen
+  the landscape photo fills the screen and the portrait one is shown whole over a blurred copy
+  of itself (no black bars). Turn the screen to portrait: now the portrait photo fills it and
+  the landscape one is shown whole. Crossfades stay smooth (watch for stutter from the blur).
 - [ ] Open the admin page from a phone (`http://photoframe.local`) and upload a **large** JPEG
   (more than 3000 px wide). It appears and shows on the frame.
 - [ ] `identify -format '%wx%h\n' /data/uploads/<newest file>` (or `file`) reports at most 1920 px
@@ -180,7 +232,7 @@ come back here after it).
 - [ ] `ls /data/current/node_modules | head -3` exists and `which npm` is not needed: the
   production tarball runs without running `npm` on the frame.
 
-> **If this fails:** `pi/install.sh` `step_kiosk`; `/home/frame/.config/lxsession/LXDE-pi/autostart`
+> **If this fails:** `pi/install.sh` `step_kiosk`; `/home/frame/.config/lxsession/rpd-x/autostart`
 > (should be one line pointing to `/usr/local/lib/photo-frame/start.sh`); `journalctl -u photo-frame-server -b`;
 > `/etc/lightdm/lightdm.conf` (autologin lines).
 
@@ -188,20 +240,22 @@ come back here after it).
 
 ## 3. Tailscale and remote access
 
-- [ ] Starting state: WiFi from Imager is up, Tailscale not logged in. After boot the LCD shows
-  "Connect your frame to Tailscale" with a QR code and a URL. (To redo it
-  later: `sudo tailscale logout`, then `sudo systemctl restart photo-frame-server` or reboot. The
-  screen only appears when the server starts not-yet-ready; after the ready card, a logout alone
-  changes nothing on screen.)
+Tailscale is optional: setup never waits for it. It is connected from the admin page.
+
+- [ ] Starting state: WiFi is up, Tailscale not logged in. After boot the frame goes straight to
+  the slideshow (or the "You're all set" card); there is **no** Tailscale screen. On the admin
+  page, **Remote Access** says it is optional and shows "Connect to Tailscale". (To redo it later:
+  `sudo tailscale logout`; the panel shows the button again after a page reload.)
 - [ ] Operator survives a logout (SPARE PI ONLY): `sudo tailscale logout`, then
   `sudo systemctl restart photo-frame-server`. `tailscale debug prefs | grep -i operator` still
   shows `frame` (verify the key name), `journalctl -u photo-frame-server -b | grep tailscale-operator`
-  shows "operator is frame" (the unit's `ExecStartPre` helper re-sets it on every start), and the
-  login QR appears on the LCD again within about 30 s.
-- [ ] Scan the QR with a phone and sign in to the **brother** tailnet. The screen then shows the
-  "You're all set" card (its contents are checked in section 4), and after 60 s (or a tap) the slideshow.
-- [ ] The text "Afterwards, share this frame with the person who set it up: Tailscale admin
-  console → Machines → this frame → Share." is visible on the Tailscale screen.
+  shows "operator is frame" (the unit's `ExecStartPre` helper re-sets it on every start), and
+  **Connect to Tailscale** on the admin page shows a sign-in link and QR within about 15 s.
+- [ ] Open the link (or scan the QR with another device) and sign in to the **brother** tailnet.
+  Within a few seconds the panel says "Connected to Tailscale" with the frame's Tailscale name
+  and address, without a page reload. The slideshow on the LCD was never interrupted.
+- [ ] The panel's text "Afterwards, share the frame: Tailscale admin console → Machines → this
+  frame → Share." is visible while waiting for the sign-in.
 - [ ] In the **brother's** admin console (`https://login.tailscale.com/admin/machines`) share the
   machine with the owner's account. The owner accepts the invite in the owner tailnet.
 - [ ] From the owner's laptop: `tailscale status` lists the shared machine. `ssh <user>@<tailscale name>`
@@ -214,9 +268,10 @@ come back here after it).
   fallback: invite the owner as a user of the brother's tailnet, or add an ACL granting the owner
   access to the frame's ports 22 and 80. Record it in section 12.
 
-> **If this fails:** the login URL never appears: `journalctl -u photo-frame-server -b | grep -i tailscale`,
+> **If this fails:** the sign-in link never appears (the panel shows a red "Could not get a
+> Tailscale sign-in link"): `journalctl -u photo-frame-server -b | grep -i remote-access`,
 > `server/setup/tailscale.ts` (`tailscale up` is run as `frame`),
-> `tailscale set --operator=frame` (installer step 3, and `/usr/local/lib/photo-frame/tailscale-operator.sh`
+> `tailscale set --operator=frame` (installer step 4, and `/usr/local/lib/photo-frame/tailscale-operator.sh`
 > from `pi/units/tailscale-operator.sh`, run by the unit's `ExecStartPre`), `pi/units/photo-frame-server.service`.
 > "Access denied: checkprefs access denied" in the journal means the operator is not set.
 
@@ -229,14 +284,17 @@ type the commands; unplug the cable before the restart), note the saved WiFi's n
 `sudo nmcli connection delete "<that name>"` **and** `sudo systemctl restart photo-frame-server`
 (or reboot). Deleting the profile alone is not enough: a frame that is already running with photos
 stays on the slideshow with the "No WiFi" label for 30 minutes. After the restart the setup phase
-starts at "no WiFi" and the hotspot appears about 60 seconds later. (That needs **no** other saved
+starts at "no WiFi" and the hotspot appears about 15 seconds later. (That needs **no** other saved
 WiFi profile: with one left, a frame with photos stays on the slideshow for 30 minutes, and one
 without photos waits 5 minutes and then drops the hotspot every 5 minutes to retry it; see
 section 6. With the Ethernet cable still in, no setup screen appears at all: a cable counts as
 online.)
 
-- [ ] The LCD shows "Welcome to your photo frame", the network `PhotoFrame-Setup`, a password
-  and a QR code, and "A setup page opens automatically (or open http://10.42.0.1)".
+- [ ] Before the hotspot is up, the LCD shows "Getting ready for setup…" with a spinning
+  indicator and "This takes about N more seconds", counting down (it updates every few seconds).
+  It never looks frozen. Then it shows "Welcome to your photo frame", the network
+  `PhotoFrame-Setup`, a password and a QR code, and "A setup page opens automatically (or open
+  http://10.42.0.1)".
 - [ ] `sudo -u frame nmcli device wifi list` and `sudo -u frame nmcli device wifi rescan` work
   without a password prompt (polkit rule `pi/polkit/50-photo-frame-networkmanager.rules`).
 - [ ] **iPhone:** scan the QR (or join manually with the on-screen password). The captive-portal
@@ -246,26 +304,30 @@ online.)
   whether it popped up by itself.
 - [ ] The password shown on the LCD is accepted at the first try (the hotspot is WPA2). If the
   phone says the network is open, note it.
-- [ ] The network list contains the home WiFi. The password field and the "Hidden network" box work.
+- [ ] The network list starts with "Choose your WiFi…" and contains the nearby networks seen just
+  before the hotspot started (the home WiFi among them), **not** `PhotoFrame-Setup`. Picking one
+  and typing a password works; so does typing a name in "Or type a network name".
+- [ ] "Show password" shows the typed password in plain text and hides it again when unticked;
+  the phone does not auto-capitalise or autocorrect it. The "Hidden network" box works.
 - [ ] **Wrong password:** pick the home network, type a wrong password, Connect. The phone page
   says "Reconnect your phone to your home WiFi — the frame's screen will tell you if it worked."
   Within about a minute the **frame's screen** shows a red "Something went wrong" banner and the
   `PhotoFrame-Setup` hotspot is back. The previously saved profile (if any) is still listed by
   `nmcli connection show`.
-- [ ] **Right password:** submit it. The frame's screen moves on (to the Tailscale screen, or the
-  "You're all set" card if Tailscale is logged in). No password appears in
+- [ ] **Right password:** submit it. The frame's screen moves on to the "You're all set" card
+  (there is no Tailscale step). No password appears in
   `journalctl -u photo-frame-server -b`.
 - [ ] **Hidden SSID:** hide the SSID in the router (or use a second hidden network), submit it
   with the "Hidden network" box ticked. It joins. Unhide the SSID afterwards.
 - [ ] **Ethernet fallback:** re-trigger the setup screen (above), and while the hotspot is up plug
-  in an Ethernet cable to the router. Within a few seconds the setup screen moves on (Tailscale
-  screen, or the slideshow if Tailscale is logged in), `nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device`
+  in an Ethernet cable to the router. Within a few seconds the setup screen moves on (the
+  "You're all set" card), `nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device`
   no longer shows `Hotspot` connected, and from a laptop on the LAN
   `curl -s http://photoframe.local/api/setup/state` contains no `"hotspot"` / password. Reboot
   with the cable in and no WiFi profile: the hotspot never starts.
 - [ ] Ready card (`You're all set`): shows `http://photoframe.local`, `http://<LAN IP>` and, if
-  Tailscale is up, `http://<tailnet name>`. The QR opens the **LAN IP** page. Tapping the card
-  or waiting 60 s goes to the slideshow.
+  Tailscale is up, `http://<tailnet name>`, plus a line saying remote access is optional. The QR
+  opens the **LAN IP** page. Tapping the card or waiting 60 s goes to the slideshow.
 
 > **If this fails:** `journalctl -u photo-frame-server -b`, `journalctl -b -u NetworkManager`,
 > `server/setup/nmcli.ts`, `server/setup/setupService.ts`, polkit: `journalctl -b | grep -i polkit`.
@@ -355,7 +417,7 @@ nobody's frame on an older version waiting for an update.
   `frame-v0.1.0.tar.gz` and `frame-v0.1.0.tar.gz.sha256`. The tag must be newer than any version
   the frame already runs.
 - [ ] Install a frame from it (section 1.2, offline `--release-dir` or the default
-  `./pi/install.sh --owner-key ~/owner.pub` which fetches the latest release). Admin page "Software
+  `bash bootstrap.sh --owner-key ~/owner.pub` with that release's `bootstrap.sh`, which also fetches the app). Admin page "Software
   Update" shows "Installed version: v0.1.0".
 
 ### 7.2 A normal update
@@ -473,11 +535,11 @@ moment the person hesitated or asked a question.
 - [ ] Plug in. The setup screen appears in about ______ s.
 - [ ] Join `PhotoFrame-Setup` by scanning the QR; the setup page opens by itself.
 - [ ] Choose home WiFi, enter password, Connect. The frame's screen reacts.
-- [ ] Scan the Tailscale QR with his phone and sign in.
-- [ ] Share the frame with the owner (admin console → Machines → this frame → Share). Note how
-  long this took and what was unclear.
 - [ ] The "You're all set" card appears. Open `photoframe.local` on his phone (or scan the QR).
 - [ ] Upload photos; they show on the frame.
+- [ ] Optional, after the frame is running: admin page → Remote Access → Connect to Tailscale,
+  sign in, then share the frame with the owner (admin console → Machines → this frame → Share).
+  Note how long this took and what was unclear.
 - [ ] Press **Update** when a newer release exists.
 - [ ] Total time: ______ minutes. Confusing moments: ____________________________
 
@@ -491,8 +553,8 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   status and the journal: `cp /data/log/power-log.csv ~/power-log-<date>.csv` (and `scp` it away),
   then fill in section 12.
 
-- [ ] `sudo ./pi/prepare-handoff.sh --dry-run --clear-photos` lists the plan and changes nothing.
-- [ ] `sudo ./pi/prepare-handoff.sh --clear-photos` (or `--keep-photos`). Type `handoff` when
+- [ ] `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos` lists the plan and changes nothing.
+- [ ] `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --clear-photos` (or `--keep-photos`). Type `handoff` when
   asked. **Do not press Ctrl-C after confirming**: once it starts, the script ignores Ctrl-C
   (and a dropped session), because stopping it half-way would leave the frame half-wiped. Press
   Ctrl-C once anyway and confirm it keeps going. Watch it finish and power off. Output is also in
@@ -500,7 +562,10 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
 - [ ] Boot the Pi again **without an Ethernet cable** (a cable counts as online, so no setup screen
   would appear). It shows the WiFi setup screen, `PhotoFrame-Setup`, after about a minute.
 - [ ] Log in at the keyboard (or plug in Ethernet now, after seeing the setup screen) and check (as appropriate for the mode):
-  `nmcli connection show` has no WiFi profile, `tailscale status` says logged out, `sudo ls /data/uploads`
+  `nmcli connection show` has no WiFi profile, `ls /etc/netplan` is empty and
+  `/boot/firmware/network-config` does not exist (nowhere left holding the owner's WiFi password;
+  `sudo grep -rl '<your WiFi password>' /etc /boot/firmware /data 2> /dev/null` finds nothing),
+  `tailscale status` says logged out, `sudo ls /data/uploads`
   is empty (for `--clear-photos`) or still has the photos (for `--keep-photos`),
   `/data/update-status.json` is gone, `sudo journalctl --disk-usage` is small.
 - [ ] The owner's key is still there: `grep -c . /home/<user>/.ssh/authorized_keys` is at least 1, and
@@ -511,9 +576,9 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   slideshow (empty or with the kept photos) comes up.
 - [ ] **Tailscale login after the handoff** (this is where the operator setting matters): boot the
   handed-off frame on a **different** WiFi than the one used before (a phone hotspot works), join
-  it through the setup page, and confirm the "Connect your frame to Tailscale" QR code **actually
-  appears** (not stuck on "Getting a sign-in link…" or "Could not get a Tailscale login link
-  yet") and that signing in with it works and reaches the "You're all set" card. The log of the
+  it through the setup page, then on the admin page press **Remote Access → Connect to
+  Tailscale** and confirm the sign-in link and QR **actually appear** (no red "Could not get a
+  Tailscale sign-in link") and that signing in with it works ("Connected to Tailscale"). The log of the
   handoff (`/run/prepare-handoff.log`, before the power-off) contains the `tailscale set
   --operator=frame` or `tailscale-operator.sh` line in step 5.
 

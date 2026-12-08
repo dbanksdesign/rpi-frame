@@ -1,3 +1,4 @@
+import { keyframes } from 'typestyles'
 import { style, t } from '../theme/typestyles'
 
 // Styles for what the TV shows: slideshow, setup screens, error fallback, display blanket.
@@ -6,6 +7,8 @@ import { style, t } from '../theme/typestyles'
 
 const tvText = '#f1f3f5'
 const tvDimmed = '#909296'
+
+const spin = keyframes.create('frame-tv-spin', { to: { transform: 'rotate(360deg)' } })
 
 export const slideshow = {
   container: style('slideshow', {
@@ -36,6 +39,15 @@ export const slideshow = {
       height: '100%',
       objectFit: 'cover',
       userSelect: 'none',
+    },
+    // A photo whose shape does not match the screen (slideFit.ts): shown whole, over a
+    // dimmed, blurred copy of itself that fills the rest of the screen.
+    '& img[data-fit="contain"]': { position: 'relative', zIndex: 1, objectFit: 'contain' },
+    '& img[data-backdrop]': {
+      position: 'absolute',
+      inset: 0,
+      filter: 'blur(40px) brightness(0.55)',
+      transform: 'scale(1.15)',
     },
   }),
   message: style('slideshow-message', {
@@ -138,6 +150,7 @@ export const setup = {
   }),
   text: style('setup-text', { margin: 0, color: 'inherit' }),
   size24: style('setup-24', { fontSize: '24px' }),
+  size26: style('setup-26', { fontSize: '26px' }),
   size28: style('setup-28', { fontSize: '28px' }),
   size32: style('setup-32', { fontSize: '32px' }),
   size36: style('setup-36', { fontSize: '36px' }),
@@ -148,7 +161,37 @@ export const setup = {
   indent: style('setup-indent', { paddingLeft: '20px' }),
   breakAll: style('setup-break-all', { wordBreak: 'break-all' }),
   dimmed: style('setup-dimmed', { color: tvDimmed }),
-  errorText: style('setup-error-text', { margin: 0, fontSize: '20px' }),
+  center: style('setup-center', { textAlign: 'center' }),
+  measure: style('setup-measure', { maxWidth: '1100px' }),
+  progress: style('setup-progress', {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '36px',
+    marginTop: '40px',
+  }),
+  spinner: style('setup-spinner', {
+    width: '120px',
+    height: '120px',
+    boxSizing: 'border-box',
+    borderRadius: '50%',
+    border: '10px solid rgba(255, 255, 255, 0.15)',
+    borderTopColor: '#4dabf7',
+    animation: `${spin} 0.9s linear infinite`,
+    '@media (prefers-reduced-motion: reduce)': { animationDuration: '3s' },
+  }),
+  // Sized for reading across a room, like the rest of the setup screens.
+  error: style('setup-error', {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    padding: '20px 28px',
+    borderRadius: '12px',
+    background: '#a51d1d',
+    color: '#fff',
+  }),
+  errorTitle: style('setup-error-title', { margin: 0, fontSize: '26px', fontWeight: 700 }),
+  errorText: style('setup-error-text', { margin: 0, fontSize: '30px' }),
   qr: style('setup-qr', {
     padding: '16px',
     background: '#fff',

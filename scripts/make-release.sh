@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # make-release.sh <tag> [--skip-build] [--skip-install]
 #
-# Produces frame-<tag>.tar.gz and frame-<tag>.tar.gz.sha256 in release-out/
-# (override with FRAME_RELEASE_OUT). The tarball's top level contains dist/,
-# package.json, package-lock.json, production node_modules/ and VERSION, which
-# is the layout pi/updater/frame-update.sh expects.
+# Produces, in release-out/ (override with FRAME_RELEASE_OUT):
+#   frame-<tag>.tar.gz (+ .sha256): the app. Its top level contains dist/,
+#     package.json, package-lock.json, production node_modules/ and VERSION,
+#     which is the layout pi/updater/frame-update.sh expects.
+#   frame-installer-<tag>.tar.gz (+ .sha256): pi/ (without its tests), start.sh
+#     and VERSION, the layout pi/install.sh expects; pi/bootstrap.sh fetches it.
+#   bootstrap.sh (+ .sha256): pi/bootstrap.sh with this tag as its default.
 #
 # --skip-build / --skip-install exist for the offline test only.
 # FRAME_PROJECT_DIR overrides the project root (default: parent of scripts/).
@@ -36,6 +39,7 @@ PROJECT="$(cd "$PROJECT" && pwd)"
 OUT_DIR="${FRAME_RELEASE_OUT:-$PROJECT/release-out}"
 
 NAME="frame-$TAG.tar.gz"
+INAME="frame-installer-$TAG.tar.gz"
 
 # Keep macOS tar from adding AppleDouble (._*) entries.
 export COPYFILE_DISABLE=1
@@ -55,6 +59,12 @@ if [[ ! -f "$PROJECT/dist/server/index.js" ]]; then
   echo "make-release.sh: $PROJECT/dist/server/index.js missing (build first)" >&2
   exit 1
 fi
+for f in pi/install.sh pi/bootstrap.sh pi/prepare-handoff.sh start.sh; do
+  if [[ ! -f "$PROJECT/$f" ]]; then
+    echo "make-release.sh: $PROJECT/$f missing" >&2
+    exit 1
+  fi
+done
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -73,10 +83,24 @@ fi
 
 # Explicit top-level names: no ./ prefix, no wrapping directory.
 tar -C "$STAGE/pkg" -czf "$STAGE/$NAME" "${ENTRIES[@]}"
-printf '%s  %s\n' "$(sha256_of "$STAGE/$NAME")" "$NAME" > "$STAGE/$NAME.sha256"
+
+# Installer bundle and bootstrap: the same files as a checkout's pi/ + start.sh.
+mkdir "$STAGE/inst"
+cp -R "$PROJECT/pi" "$STAGE/inst/pi"
+cp "$PROJECT/start.sh" "$STAGE/inst/start.sh"
+rm -rf "$STAGE/inst/pi/test" "$STAGE/inst/pi/updater/test"
+find "$STAGE/inst" \( -name .DS_Store -o -name '._*' \) -exec rm -rf {} +
+sed "s/@RELEASE_TAG@/$TAG/" "$PROJECT/pi/bootstrap.sh" > "$STAGE/bootstrap.sh"
+cp "$STAGE/bootstrap.sh" "$STAGE/inst/pi/bootstrap.sh"
+chmod 0755 "$STAGE/bootstrap.sh" "$STAGE/inst/start.sh" "$STAGE"/inst/pi/*.sh
+printf '%s\n' "$TAG" > "$STAGE/inst/VERSION"
+tar -C "$STAGE/inst" -czf "$STAGE/$INAME" pi start.sh VERSION
 
 mkdir -p "$OUT_DIR"
-mv -f "$STAGE/$NAME" "$OUT_DIR/$NAME"
-mv -f "$STAGE/$NAME.sha256" "$OUT_DIR/$NAME.sha256"
-echo "wrote $OUT_DIR/$NAME"
-echo "wrote $OUT_DIR/$NAME.sha256"
+for f in "$NAME" "$INAME" bootstrap.sh; do
+  printf '%s  %s\n' "$(sha256_of "$STAGE/$f")" "$f" > "$STAGE/$f.sha256"
+  mv -f "$STAGE/$f" "$OUT_DIR/$f"
+  mv -f "$STAGE/$f.sha256" "$OUT_DIR/$f.sha256"
+  echo "wrote $OUT_DIR/$f"
+  echo "wrote $OUT_DIR/$f.sha256"
+done

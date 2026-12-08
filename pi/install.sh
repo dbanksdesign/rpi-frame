@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# install.sh -- turns stock Raspberry Pi OS (bookworm, 64-bit, with desktop)
-# on a Raspberry Pi 5 into a plug-and-play photo frame. See pi/README.md.
+# install.sh -- turns stock Raspberry Pi OS (trixie or bookworm, 64-bit, with
+# desktop) on a Raspberry Pi 5 into a plug-and-play photo frame. See pi/README.md.
 #
 #   ./pi/install.sh --owner-key <file-or-key> [--name photoframe]
 #                   [--data-partition auto|<device>|none]
 #                   [--release-dir <dir> --tag vX.Y.Z] [--tag vX.Y.Z]
 #                   [--dry-run] [--writable]
 #
-# Run it as your normal (sudo-capable) user from a checkout of the repo; it
-# calls sudo itself. `sudo ./pi/install.sh` also works ($SUDO_USER is used).
+# Run it as your normal (sudo-capable) user from a checkout of the repo, or
+# through pi/bootstrap.sh, which fetches a verified installer bundle from a
+# release and runs this script from it; it calls sudo itself. `sudo ./pi/install.sh` also works ($SUDO_USER is used).
 # A root login without $SUDO_USER is refused: the owner key is installed for
 # the invoking user, and password SSH is only disabled once that user has a
 # key, so "the invoking user" must be a real login user.
@@ -21,6 +22,10 @@
 #   10, 11, 12 are passed through from frame-update (download/verify failed,
 #   health check failed and rolled back, another update running).
 set -euo pipefail
+# Character ranges in [[ =~ ]] ([a-z], [ -~], [0-9a-f]) follow the locale's
+# collation, and under e.g. en_GB.UTF-8 they are not ASCII ranges, so valid
+# input is rejected. Compare by byte value whatever the user's locale.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 # ---- constants ---------------------------------------------------------------
 REPO_SLUG="dbanksdesign/rpi-frame"
@@ -33,13 +38,19 @@ LIB_DIR="/usr/local/lib/photo-frame"
 UPDATER="/usr/local/sbin/frame-update"
 SUDOERS_FILE="/etc/sudoers.d/photo-frame-update"
 SERVER_UNIT="photo-frame-server.service"
-XSESSION="LXDE-pi-x"
+# The X11 desktop session: trixie (and late bookworm) call it rpd-x, launched
+# as "lxsession -s rpd-x"; early bookworm called it LXDE-pi-x ("-s LXDE-pi").
+# detect_session picks the one this image has.
+XSESSION="rpd-x"
+LXSESSION_NAME="rpd-x"
 # The release workflow builds with Node 26 (LTS), so the frame runs Node 26 too.
 NODE_MAJOR=26
 NODESOURCE_KEY_URL="https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key"
 NODESOURCE_FPR="6F71F525282841EEDAF851B42F59B5F99B1BE0B4"
 NODESOURCE_KEYRING="/etc/apt/keyrings/nodesource.gpg"
-TAILSCALE_KEY_URL="https://pkgs.tailscale.com/stable/debian/bookworm.noarmor.gpg"
+# Tailscale signs its bookworm and trixie repos with the same key (identical
+# files); the URL and the sources line use the release codename.
+TAILSCALE_KEY_BASE="https://pkgs.tailscale.com/stable/debian"
 TAILSCALE_FPR="2596A99EAAB33821893C0A79458CA832957F5868"
 TAILSCALE_KEYRING="/usr/share/keyrings/tailscale-archive-keyring.gpg"
 # sudo's secure_path on Debian: this is how `sudo systemd-run` gets resolved.
@@ -48,6 +59,10 @@ TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$'
 NAME_RE='^[a-z][a-z0-9-]{0,30}$'
 KEY_RE='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+={0,3}( [ -~]*)?$'
 MIN_DATA_SECTORS=$((2 * 1024 * 1024 * 2)) # 2 GiB in 512-byte sectors
+# A card whose root was NOT expanded on first boot (README: delete "resize"
+# from cmdline.txt) has root at image size (~5 GiB, nearly full). Step 2 grows
+# it to this size, leaving at least MIN_DATA_SECTORS for the data partition.
+ROOT_TARGET_SECTORS=$((16 * 1024 * 1024 * 2)) # 16 GiB
 TOTAL_STEPS=14
 SAFE_WORD_RE='^[][A-Za-z0-9_./:=@%+,#*-]+$' # printed unquoted by qcmd
 
@@ -69,6 +84,7 @@ INSTALL_HOME=""
 DATA_IS_PARTITION=0
 OVERLAY_ACTIVE=0
 SKIP_TO_OVERLAY=0
+CODENAME="trixie" # set from /etc/os-release by step 1 (a dry run shows trixie)
 
 # ---- output helpers ----------------------------------------------------------
 step() { printf '\n[%s/%s] %s\n' "$1" "$TOTAL_STEPS" "$2"; }
@@ -228,6 +244,38 @@ plan_new_partition() {
   return 1
 }
 
+# plan_root_grow <root start> <root size> <sfdisk -F>: the new size (512-byte
+# sectors) to grow the root partition to, into the unallocated space that
+# starts right after it. Never past ROOT_TARGET_SECTORS, always a multiple of
+# 1 MiB, and always leaving at least MIN_DATA_SECTORS (plus 1 MiB for
+# alignment) for the data partition. Prints the size, or a reason on stderr +
+# returns 1.
+plan_root_grow() {
+  local root_start=$1 root_size=$2 free=$3
+  local root_end fstart fend max new
+  root_end=$((root_start + root_size - 1))
+  if [[ "$root_size" -ge "$ROOT_TARGET_SECTORS" ]]; then
+    echo "it is already $((root_size / 2048)) MiB" >&2
+    return 1
+  fi
+  while read -r fstart fend _ _; do
+    [[ "$fstart" =~ ^[0-9]+$ && "$fend" =~ ^[0-9]+$ ]] || continue
+    # only the free region that begins at the end of root (allowing for 1 MiB alignment)
+    if [[ "$fstart" -le "$root_end" || "$fstart" -gt $((root_end + 2048)) ]]; then continue; fi
+    max=$(( (fend + 1 - root_start - MIN_DATA_SECTORS - 2048) / 2048 * 2048 ))
+    new=$ROOT_TARGET_SECTORS
+    if [[ "$max" -lt "$new" ]]; then new=$max; fi
+    if [[ "$new" -le "$root_size" ]]; then
+      echo "not enough unallocated space after it to grow it and keep 2 GiB for $DATA_LABEL" >&2
+      return 1
+    fi
+    echo "$new"
+    return 0
+  done <<< "$free"
+  echo "there is no unallocated space right after it" >&2
+  return 1
+}
+
 # Kernel cmdline helpers for the read-only overlay. raspi-config's
 # enable_overlayfs prepends a plain "overlayroot=tmpfs", and overlayroot's
 # init-bottom script then defaults to recurse=1, which also rewrites every
@@ -316,6 +364,10 @@ remove_copied_originals() {
 
 print_partition_howto() {
   say "To get a separate data partition (needed for the read-only overlay):"
+  say "Easiest (trixie): re-flash the card, and BEFORE its first boot delete the word"
+  say "  'resize' from cmdline.txt on the boot partition (any computer can edit it)."
+  say "  Root then stays small, and this installer grows it to 16 GiB and creates"
+  say "  $DATA_LABEL in the rest of the card. Otherwise, on a card that is already full size:"
   say "  1. Power off, put the SD card in another Linux machine (or boot the Pi"
   say "     from USB) and open it in GParted."
   say "  2. Shrink the root partition (the big ext4 one) to leave at least 2 GiB"
@@ -450,17 +502,30 @@ resolve_user() {
 # ---- step 1: preflight -------------------------------------------------------
 os_field() { awk -F= -v k="$1" '$1 == k { gsub(/"/, "", $2); print $2 }' /etc/os-release 2> /dev/null; }
 
+# detect_session: the same choice raspi-config's do_wayland W1 makes.
+detect_session() {
+  if [[ -f /usr/share/xsessions/rpd-x.desktop ]]; then
+    XSESSION=rpd-x; LXSESSION_NAME=rpd-x
+  elif [[ -f /usr/share/xsessions/LXDE-pi-x.desktop ]]; then
+    XSESSION=LXDE-pi-x; LXSESSION_NAME=LXDE-pi
+  fi
+}
+
+# Tools step 2 uses before any package is installed (all in a stock image).
+DISK_TOOLS="findmnt lsblk sfdisk partx blkid wipefs mkfs.ext4 e2label resize2fs dumpe2fs"
+
 step_preflight() {
   step 1 "Preflight"
   say "frame name: $NAME   data partition: $DATA_PART   writable: $([[ $WRITABLE -eq 1 ]] && echo yes || echo no)"
   say "installing user: $INSTALL_USER (owner key: $(printf '%s' "$OWNER_KEY" | awk '{ print $1, ($3 == "" ? "(no comment)" : $3) }'))"
   if [[ $DRY -eq 1 ]]; then
     say "dry run: no changes will be made. A real run checks:"
-    say "  check: /etc/os-release is Debian/Raspberry Pi OS 12 (bookworm)"
+    say "  check: /etc/os-release is Debian/Raspberry Pi OS 13 (trixie) or 12 (bookworm)"
     say "  check: dpkg architecture is arm64"
     say "  check: systemd is PID 1 and NetworkManager is active"
     say "  check: not inside a container (systemd-detect-virt --container)"
-    say "  check: raspi-config, lightdm and /usr/share/xsessions/$XSESSION.desktop exist (desktop image)"
+    say "  check: raspi-config, lightdm and the X11 session rpd-x (or bookworm's LXDE-pi-x) exist (desktop image)"
+    say "  check: the disk tools exist: $DISK_TOOLS"
     say "  check: the read-only overlay is not active (else: --writable, reboot, re-run)"
     say "  check: sudo works for $INSTALL_USER"
     return 0
@@ -468,26 +533,31 @@ step_preflight() {
   local id codename arch
   id="$(os_field ID)"
   codename="$(os_field VERSION_CODENAME)"
-  if ! [[ "$id" == debian || "$id" == raspbian ]] || [[ "$codename" != bookworm ]]; then
-    die "needs Raspberry Pi OS / Debian 12 (bookworm); this is '${id:-unknown} ${codename:-unknown}'"
+  if ! [[ "$id" == debian || "$id" == raspbian ]] || ! [[ "$codename" == trixie || "$codename" == bookworm ]]; then
+    die "needs Raspberry Pi OS / Debian 13 (trixie) or 12 (bookworm); this is '${id:-unknown} ${codename:-unknown}'"
   fi
+  CODENAME="$codename"
   arch="$(dpkg --print-architecture 2> /dev/null || true)"
   [[ "$arch" == arm64 ]] || die "needs the 64-bit OS (arm64); this is '${arch:-unknown}'"
   [[ -d /run/systemd/system ]] || die "systemd is not running as init"
   if command -v systemd-detect-virt > /dev/null 2>&1 && systemd-detect-virt --container --quiet; then
     die "running inside a container; the installer needs a real Raspberry Pi (use --dry-run to preview)"
   fi
-  systemctl is-active --quiet NetworkManager || die "NetworkManager is not active (Raspberry Pi OS bookworm uses it by default)"
+  systemctl is-active --quiet NetworkManager || die "NetworkManager is not active (Raspberry Pi OS uses it by default)"
   command -v raspi-config > /dev/null 2>&1 || die "raspi-config is missing; use Raspberry Pi OS (64-bit, with desktop)"
+  detect_session
   [[ -d /etc/lightdm && -f "/usr/share/xsessions/$XSESSION.desktop" ]] \
-    || die "the desktop session $XSESSION is missing; use Raspberry Pi OS with desktop (not Lite)"
+    || die "the X11 desktop session ($XSESSION) is missing; use Raspberry Pi OS with desktop (not Lite)"
+  for f in $DISK_TOOLS; do
+    PATH="$SECURE_PATH:$PATH" command -v "$f" > /dev/null 2>&1 || die "$f is missing (needed to set up the data partition)"
+  done
   for f in "$REPO/start.sh" "$HERE/updater/frame-update.sh" "$HERE/units/$SERVER_UNIT" "$HERE/units/tailscale-operator.sh"; do
-    [[ -f "$f" ]] || die "missing $f; run the installer from a complete checkout"
+    [[ -f "$f" ]] || die "missing $f; run the installer from a complete checkout or installer bundle"
   done
   if cmdline_has_overlay "$(cat /proc/cmdline)"; then
     OVERLAY_ACTIVE=1
     if [[ $WRITABLE -eq 0 ]]; then
-      die "the read-only overlay filesystem is active, so changes would be lost at reboot. Run './pi/install.sh --owner-key ~/owner.pub --writable ...', reboot, then re-run."
+      die "the read-only overlay filesystem is active, so changes would be lost at reboot. Run '$(qcmd "$HERE/install.sh") --owner-key ~/owner.pub --writable ...', reboot, then re-run."
     fi
     SKIP_TO_OVERLAY=1
     say "overlay filesystem is active: only step 14 (disable it) will run; reboot, then re-run."
@@ -498,7 +568,7 @@ step_preflight() {
 
 skipped() { say "skipped: the root filesystem is the read-only overlay (reboot after this run, then re-run)"; }
 
-# ---- step 2: packages --------------------------------------------------------
+# ---- step 3: packages --------------------------------------------------------
 # apt_repo <name> <key url> <fingerprint> <keyring> <armored 0|1> <sources line>
 apt_repo() {
   local name=$1 url=$2 fpr=$3 keyring=$4 armored=$5 src=$6
@@ -523,7 +593,7 @@ apt_repo() {
 }
 
 step_packages() {
-  step 2 "Packages"
+  step 3 "Packages"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
   local apt=(env DEBIAN_FRONTEND=noninteractive apt-get)
   run "${apt[@]}" update
@@ -537,27 +607,29 @@ Package: nodejs
 Pin: origin deb.nodesource.com
 Pin-Priority: 600
 EOF
-  # Tailscale's official bookworm repo (the same files its install script uses).
-  apt_repo tailscale "$TAILSCALE_KEY_URL" "$TAILSCALE_FPR" "$TAILSCALE_KEYRING" 0 \
-    "deb [signed-by=$TAILSCALE_KEYRING] https://pkgs.tailscale.com/stable/debian bookworm main"
+  # Tailscale's official repo for this release (the same files its install script uses).
+  apt_repo tailscale "$TAILSCALE_KEY_BASE/$CODENAME.noarmor.gpg" "$TAILSCALE_FPR" "$TAILSCALE_KEYRING" 0 \
+    "deb [signed-by=$TAILSCALE_KEYRING] https://pkgs.tailscale.com/stable/debian $CODENAME main"
   run "${apt[@]}" update
-  # chromium (Raspberry Pi archive) ships /usr/bin/chromium-browser, which start.sh calls.
+  # chromium (Raspberry Pi archive): /usr/bin/chromium on trixie, plus
+  # /usr/bin/chromium-browser on bookworm. Trixie images no longer ship it.
   run "${apt[@]}" install -y nodejs chromium unclutter x11-xserver-utils avahi-daemon \
     curl tar util-linux fdisk e2fsprogs python3 openssh-server tailscale \
     dnsmasq-base overlayroot
   if [[ $DRY -eq 1 ]]; then
-    say "check: node --version is v${NODE_MAJOR}.x; chromium-browser is on PATH"
+    say "check: node --version is v${NODE_MAJOR}.x; chromium (or chromium-browser) is on PATH"
   else
     local v
     v="$(/usr/bin/node --version 2> /dev/null || true)"
     [[ "$v" == "v${NODE_MAJOR}."* ]] || die "expected Node ${NODE_MAJOR} at /usr/bin/node, got '${v:-none}'"
-    command -v chromium-browser > /dev/null 2>&1 || warn "chromium-browser not found; start.sh needs it"
+    command -v chromium > /dev/null 2>&1 || command -v chromium-browser > /dev/null 2>&1 \
+      || warn "neither chromium nor chromium-browser found; start.sh needs one"
     say "ok: node $v"
   fi
   run systemctl enable --now tailscaled.service
 }
 
-# ---- step 3: users -----------------------------------------------------------
+# ---- step 4: users -----------------------------------------------------------
 tailscale_operator() {
   printf '    $ %s\n' "$(qcmd tailscale set "--operator=$FRAME_USER")"
   if [[ $DRY -eq 1 ]]; then return 0; fi
@@ -569,7 +641,7 @@ tailscale_operator() {
 }
 
 step_users() {
-  step 3 "Users"
+  step 4 "Users"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
   if [[ $DRY -eq 1 ]] || ! id "$FRAME_USER" > /dev/null 2>&1; then
     if [[ $DRY -eq 1 ]]; then say "(if user $FRAME_USER does not exist yet)"; fi
@@ -587,7 +659,7 @@ step_users() {
   tailscale_operator
 }
 
-# ---- step 4: data partition --------------------------------------------------
+# ---- step 2: disk layout -----------------------------------------------------
 data_fstab_line() { echo "LABEL=$DATA_LABEL $DATA ext4 defaults,noatime,nofail,x-systemd.device-timeout=10s 0 2"; }
 
 # find the one partition labelled FRAMEDATA (refuses duplicates)
@@ -600,6 +672,48 @@ labelled_device() {
 }
 
 fs_type() { as_root blkid -o value -s TYPE "$1" 2> /dev/null || true; }
+
+# ext4_bytes <dev>: the size of the ext4 filesystem on <dev>, in bytes.
+ext4_bytes() {
+  as_root dumpe2fs -h "$1" 2> /dev/null \
+    | awk -F: '/^Block count:/ { c = $2 } /^Block size:/ { s = $2 } END { printf "%d\n", c * s }'
+}
+
+# grow_root: on a card that was NOT expanded on first boot, grows the root
+# partition (sfdisk -N, keeping its start) into the unallocated space after
+# it, tells the kernel (partx --update works on a mounted partition), and
+# grows the ext4 filesystem online (resize2fs). Only shrinking needs the
+# filesystem unmounted; this never shrinks. Called as a plain statement --
+# never in $(...) or an `if` -- like create_partition.
+grow_root() {
+  local rootsrc rootname disk sys start size partnum free plan
+  rootsrc="$(findmnt -n -o SOURCE /)"
+  rootname="$(basename "$rootsrc")"
+  sys="/sys/class/block/$rootname"
+  disk="/dev/$(lsblk -n -o PKNAME "$rootsrc" | awk 'NR == 1')"
+  if [[ ! -b "$disk" || ! -r "$sys/start" || ! -r "$sys/size" || ! -r "$sys/partition" ]]; then
+    say "not growing the root partition: cannot identify the disk of $rootsrc"
+    return 0
+  fi
+  start="$(cat "$sys/start")"; size="$(cat "$sys/size")"; partnum="$(cat "$sys/partition")"
+  free="$(as_root sfdisk -F "$disk")"
+  if plan="$(plan_root_grow "$start" "$size" "$free" 2>&1)"; then
+    say "growing the root partition $rootsrc from $((size / 2048)) MiB to $((plan / 2048)) MiB (the rest of the card is for $DATA_LABEL)"
+    printf ', %s\n' "$plan" | run sfdisk --no-reread -N "$partnum" "$disk"
+    run partx --update --nr "$partnum" "$disk" || true
+    size="$(cat "$sys/size")"
+    if [[ "$size" != "$plan" ]]; then
+      die "the partition table now gives $rootsrc $((plan / 2048)) MiB but the kernel still sees $((size / 2048)) MiB; reboot and re-run the installer (it grows the filesystem then)"
+    fi
+  else
+    say "not growing the root partition: $plan"
+  fi
+  # Also finishes a grow interrupted between the partition and the filesystem.
+  if [[ "$(fs_type "$rootsrc")" == ext4 ]] && [[ $(( $(ext4_bytes "$rootsrc") + 1048576 )) -lt $((size * 512)) ]]; then
+    run resize2fs "$rootsrc"
+    say "ok: root filesystem is now $(( $(ext4_bytes "$rootsrc") / 1048576 )) MiB"
+  fi
+}
 
 # create_partition: makes a new partition from unallocated space after root
 # and sets NEW_DEV, or leaves NEW_DEV empty (reason printed) when that is not
@@ -687,15 +801,23 @@ mount_data() { # <dev>
   DATA_IS_PARTITION=1
 }
 
+# Step 2 runs before the packages: an image that was not expanded on first
+# boot has only a few hundred MiB free on root, too little for apt.
 step_data_partition() {
-  step 4 "Data partition"
+  step 2 "Disk layout (root size, data partition)"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
   local dev=""
   if [[ $DRY -eq 1 ]]; then
     case "$DATA_PART" in
       auto)
         say "look for the ext4 partition labelled $DATA_LABEL (blkid -t LABEL=$DATA_LABEL; refuse duplicates)"
-        say "else: if >= 2 GiB is unallocated after the root partition (and root is the last"
+        say "if there is none and root is smaller than $((ROOT_TARGET_SECTORS / 2048 / 1024)) GiB with unallocated space right after it"
+        say "  (the card was not expanded on first boot): grow the root partition into it, up to"
+        say "  $((ROOT_TARGET_SECTORS / 2048 / 1024)) GiB and leaving >= 2 GiB, then the filesystem, online:"
+        say "  \$ sfdisk --no-reread -N <root partition number> <disk>   (size only; the start is kept)"
+        say "  \$ partx --update --nr <root partition number> <disk>"
+        say "  \$ resize2fs <root partition>"
+        say "then: if >= 2 GiB is unallocated after the root partition (and root is the last"
         say "  partition), create one there (sfdisk --append), then mkfs.ext4 -L $DATA_LABEL"
         say "else: $DATA becomes a plain directory, the overlay filesystem will NOT be enabled,"
         say "  and the manual steps to add a partition are printed"
@@ -720,6 +842,7 @@ step_data_partition() {
         [[ "$(fs_type "$dev")" == ext4 ]] || die "$dev is labelled $DATA_LABEL but is not ext4"
         say "found $DATA_LABEL: $dev"
       else
+        grow_root
         create_partition
         dev="$NEW_DEV"
       fi ;;
@@ -772,6 +895,109 @@ needs_bind() {
   return 0
 }
 
+# migrate_netplan: Raspberry Pi OS trixie stores the WiFi set in Imager
+# (cloud-init) as netplan YAML in /etc/netplan; at boot the netplan generator
+# turns it into NetworkManager profiles under /run. /etc/netplan is on the
+# read-only root, so with the overlay on, deleting or changing such a profile
+# (the setup page, prepare-handoff.sh) would be undone by the next reboot, and
+# the owner's WiFi password would stay on the card. Each netplan profile is
+# therefore copied as a plain keyfile into the persisted system-connections
+# directory (same UUID, so an active connection is not dropped). A YAML file
+# is deleted only when it is NetworkManager's own 90-NM-<uuid>.yaml and that
+# UUID's keyfile is now in place; anything else is kept and reported (and
+# prepare-handoff.sh refuses while it is there). Safe to re-run: an identical
+# keyfile from an interrupted run counts as copied. Runs after the
+# system-connections bind mount is in place. The directories are variables
+# only so the tests can point them at a sandbox.
+NETPLAN_DIR=/etc/netplan
+NM_KEYFILE_DIR=/etc/NetworkManager/system-connections
+NM_RUN_DIR=/run/NetworkManager/system-connections
+
+keyfile_uuid() { as_root sed -n 's/^uuid=//p' "$1" 2> /dev/null | head -n 1; }
+
+migrate_netplan() {
+  local f base dest uuid y kept=0 removed=0 left
+  local migrated=" "
+  if [[ $DRY -eq 1 ]]; then
+    say "(if $NETPLAN_DIR holds YAML profiles, as Imager's cloud-init leaves on trixie)"
+    say "copy each $NM_RUN_DIR/netplan-*.nmconnection to $NM_KEYFILE_DIR/<name without netplan->.nmconnection (root:root 0600, same UUID)"
+    say "delete only $NETPLAN_DIR/90-NM-<uuid>.yaml whose <uuid> keyfile was copied; keep and report any other YAML"
+    run rm -f "$NETPLAN_DIR/90-NM-<uuid>.yaml"
+    run netplan generate
+    run nmcli connection reload
+    say "check: no connection is loaded from $NM_RUN_DIR/netplan-* any more"
+    return 0
+  fi
+  if [[ -z "$(as_root find "$NETPLAN_DIR" -maxdepth 1 -name '*.yaml' 2> /dev/null)" ]]; then
+    say "no netplan profiles in $NETPLAN_DIR"
+    return 0
+  fi
+  while IFS= read -r -d '' f; do
+    base="$(basename -- "$f")"
+    dest="$NM_KEYFILE_DIR/${base#netplan-}"
+    uuid="$(keyfile_uuid "$f")"
+    if as_root test -e "$dest"; then
+      if as_root cmp -s "$f" "$dest"; then
+        say "netplan profile $base already copied to $dest"
+      else
+        warn "$dest already exists and differs from the netplan profile $base; keeping both (compare them by hand)"
+        continue
+      fi
+    else
+      say "netplan profile $base -> $dest"
+      as_root install -m 0600 -o root -g root "$f" "$dest"
+    fi
+    if [[ -n "$uuid" ]]; then migrated="$migrated$uuid "; fi
+  done < <(as_root find "$NM_RUN_DIR" -maxdepth 1 -name 'netplan-*.nmconnection' -print0 2> /dev/null)
+  while IFS= read -r -d '' y; do
+    base="$(basename -- "$y")"
+    uuid="${base#90-NM-}"; uuid="${uuid%.yaml}"
+    if [[ "$base" == 90-NM-*.yaml && "$migrated" == *" $uuid "* ]]; then
+      run rm -f "$y"
+      removed=$((removed + 1))
+    else
+      warn "kept $y: no copied NetworkManager profile matches it. Any network in it stays on the read-only root; recreate it in NetworkManager and delete the file by hand."
+      kept=$((kept + 1))
+    fi
+  done < <(as_root find "$NETPLAN_DIR" -maxdepth 1 -name '*.yaml' -print0 2> /dev/null)
+  if [[ $removed -gt 0 ]]; then
+    if PATH="$SECURE_PATH:$PATH" command -v netplan > /dev/null 2>&1; then
+      run netplan generate
+    else
+      while IFS= read -r -d '' f; do
+        uuid="$(keyfile_uuid "$f")"
+        if [[ -n "$uuid" && "$migrated" == *" $uuid "* ]]; then run rm -f "$f"; fi
+      done < <(as_root find "$NM_RUN_DIR" -maxdepth 1 -name 'netplan-*.nmconnection' -print0 2> /dev/null)
+    fi
+    run nmcli connection reload
+  fi
+  left="$(nmcli -t -f NAME,FILENAME connection show 2> /dev/null | grep -F "$NM_RUN_DIR/netplan-" || true)"
+  if [[ -n "$left" || $kept -gt 0 ]]; then
+    warn "netplan profiles are left (${left:-see above}); prepare-handoff.sh refuses until $NETPLAN_DIR is empty"
+  else
+    say "ok: no netplan profiles left; WiFi profiles live in $NM_KEYFILE_DIR (on $DATA)"
+  fi
+}
+
+# swap_zram_only: trixie's rpi-swap defaults to zram plus a file on root
+# (/var/swap). Under the overlay that file would be copied into the RAM-backed
+# upper layer; zram alone needs no file.
+swap_zram_only() {
+  if [[ $DRY -eq 1 ]]; then
+    say "(if rpi-swap is installed: /etc/rpi/swap.conf exists)"
+  elif [[ ! -f /etc/rpi/swap.conf ]]; then
+    say "rpi-swap not installed; leaving swap alone"
+    return 0
+  fi
+  ensure_dir /etc/rpi/swap.conf.d 0755 root:root
+  write_file /etc/rpi/swap.conf.d/photo-frame.conf 0644 root:root << 'EOF'
+# Installed by pi/install.sh. The root filesystem is a read-only overlay, so a
+# swap file on it would live in RAM; use compressed RAM swap (zram) only.
+[Main]
+Mechanism=zram
+EOF
+}
+
 step_persistence() {
   step 6 "Persistence for the read-only root"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
@@ -791,6 +1017,8 @@ step_persistence() {
     run mount "$nm"
     run nmcli connection reload
   fi
+  migrate_netplan
+  swap_zram_only
   # Tailscale state is copied only into an empty destination. tailscaled is
   # stopped only for this first-time move, never on a re-run (which may be
   # coming in over Tailscale).
@@ -941,13 +1169,20 @@ step_ssh() {
     warn "no key is installed for a login-capable user, so password SSH stays ENABLED (not locking you out)"
     return 0
   fi
-  copy_file "$HERE/templates/sshd-photo-frame.conf" /etc/ssh/sshd_config.d/photo-frame.conf 0644 root:root show
+  # sshd keeps the FIRST value it reads and reads sshd_config.d/*.conf in name
+  # order, so the drop-in must sort first: Imager's cloud-init leaves
+  # 50-cloud-init.conf with "PasswordAuthentication yes" on trixie.
+  local dropin=/etc/ssh/sshd_config.d/00-photo-frame.conf old=/etc/ssh/sshd_config.d/photo-frame.conf
+  copy_file "$HERE/templates/sshd-photo-frame.conf" "$dropin" 0644 root:root show
   if [[ $DRY -eq 1 ]]; then
+    say "(if an older installer left $old: remove it)"
+    run rm -f "$old"
     say "\$ sshd -t (on failure: remove the file and abort)"
   else
+    if [[ -e "$old" ]]; then run rm -f "$old"; fi
     if ! as_root sshd -t; then
-      as_root rm -f /etc/ssh/sshd_config.d/photo-frame.conf
-      die "sshd rejected the configuration; removed /etc/ssh/sshd_config.d/photo-frame.conf"
+      as_root rm -f "$dropin"
+      die "sshd rejected the configuration; removed $dropin"
     fi
     # (grep without -q: with pipefail, -q's early exit could SIGPIPE sshd)
     if ! as_root sshd -T 2> /dev/null | grep -x 'passwordauthentication no' > /dev/null; then
@@ -961,7 +1196,8 @@ step_ssh() {
 step_kiosk() {
   step 11 "Kiosk (X11 autologin + start.sh)"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
-  # W1 = X11 (Openbox); on bookworm raspi-config maps it to the LXDE-pi-x session.
+  # W1 = X11 (Openbox); raspi-config maps it to rpd-x (trixie) or LXDE-pi-x
+  # (early bookworm), the same choice as detect_session.
   run raspi-config nonint do_wayland W1
   run systemctl set-default graphical.target
   # lightdm.conf may name another autologin user; our drop-in names frame.
@@ -969,19 +1205,23 @@ step_kiosk() {
     run sed -i -e 's/^autologin-user=.*/#autologin-user=/' /etc/lightdm/lightdm.conf
   fi
   ensure_dir /etc/lightdm/lightdm.conf.d 0755 root:root
-  copy_file "$HERE/templates/lightdm-50-photo-frame.conf" /etc/lightdm/lightdm.conf.d/50-photo-frame.conf 0644 root:root show
+  printf '    install pi/templates/lightdm-50-photo-frame.conf (session %s) ->\n' "$XSESSION"
+  sed "s/@XSESSION@/$XSESSION/g" "$HERE/templates/lightdm-50-photo-frame.conf" \
+    | write_file /etc/lightdm/lightdm.conf.d/50-photo-frame.conf 0644 root:root
   ensure_dir "$LIB_DIR" 0755 root:root
   copy_file "$REPO/start.sh" "$LIB_DIR/start.sh" 0755 root:root
+  # lxsession reads ~/.config/lxsession/<name>/autostart INSTEAD of the system
+  # one, so the kiosk gets no panel, desktop or screensaver.
   local home="/home/$FRAME_USER" fu="$FRAME_USER:$FRAME_USER"
   ensure_dir "$home/.config" 0755 "$fu"
   ensure_dir "$home/.config/lxsession" 0755 "$fu"
-  ensure_dir "$home/.config/lxsession/LXDE-pi" 0755 "$fu"
-  write_file "$home/.config/lxsession/LXDE-pi/autostart" 0644 "$fu" <<< "@$LIB_DIR/start.sh"
+  ensure_dir "$home/.config/lxsession/$LXSESSION_NAME" 0755 "$fu"
+  write_file "$home/.config/lxsession/$LXSESSION_NAME/autostart" 0644 "$fu" <<< "@$LIB_DIR/start.sh"
 }
 
 # ---- step 12: hostname -------------------------------------------------------
 step_hostname() {
-  step 12 "Hostname and mDNS"
+  step 12 "Hostname, mDNS and cloud-init"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
   run hostnamectl set-hostname "$NAME"
   local hosts
@@ -1000,6 +1240,38 @@ step_hostname() {
   fi
   run systemctl enable avahi-daemon.service
   run systemctl restart avahi-daemon.service
+  disable_cloud_init
+}
+
+# disable_cloud_init: Raspberry Pi Imager sets up trixie through cloud-init,
+# whose update_hostname / update_etc_hosts modules run on EVERY boot and would
+# put Imager's hostname back. From here on the installer owns that
+# configuration, so cloud-init is switched off and its seed files on the boot
+# partition are deleted: network-config holds the WiFi password in plain text
+# and user-data the login password hash, and neither may stay on a gifted card.
+disable_cloud_init() {
+  local bdir f found=()
+  if [[ $DRY -eq 1 ]]; then
+    say "(if cloud-init is installed)"
+  elif [[ ! -d /etc/cloud ]]; then
+    say "cloud-init not installed"
+    return 0
+  fi
+  write_file /etc/cloud/cloud-init.disabled 0644 root:root \
+    <<< "# Installed by pi/install.sh: the installer owns hostname, network and users."
+  bdir="$(boot_dir)"
+  if [[ $DRY -eq 1 ]]; then
+    say "delete Imager's cloud-init seed files from $bdir if present: user-data network-config meta-data"
+    return 0
+  fi
+  for f in user-data network-config meta-data; do
+    if [[ -e "$bdir/$f" ]]; then found+=("$bdir/$f"); fi
+  done
+  if ((${#found[@]} == 0)); then say "no cloud-init seed files in $bdir"; return 0; fi
+  boot_rw_begin "$bdir"
+  run rm -f "${found[@]}"
+  run sync
+  boot_rw_end "$bdir"
 }
 
 # ---- step 13: first release --------------------------------------------------
@@ -1258,7 +1530,7 @@ summary() {
   printf '\nDone%s.\n' "$([[ $DRY -eq 1 ]] && echo ' (dry run: nothing was changed)')"
   say "Frame: $NAME   admin page: http://$NAME.local/ (or its Tailscale name)"
   say "SSH:   ssh $INSTALL_USER@$NAME.local (key only), also over Tailscale once shared"
-  say "When the frame is ready to give away, run: sudo ./pi/prepare-handoff.sh --clear-photos|--keep-photos"
+  say "When the frame is ready to give away, run: sudo $(qcmd "$HERE/prepare-handoff.sh") --clear-photos|--keep-photos"
   if [[ $DRY -eq 0 ]]; then
     say "Reboot now to start the kiosk: sudo reboot   (the installer never reboots by itself)"
   else
@@ -1272,9 +1544,9 @@ main() {
   resolve_user
   if [[ $DRY -eq 1 ]]; then printf 'photo-frame installer: dry run, no changes will be made\n'; fi
   step_preflight
+  step_data_partition
   step_packages
   step_users
-  step_data_partition
   step_layout
   step_persistence
   step_updater

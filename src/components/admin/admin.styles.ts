@@ -493,4 +493,27 @@ export const settings = {
     borderRadius: t.radius.md,
     backgroundColor: t.color.background.subtle,
   }),
+  /** White plate behind a QR code so it scans in dark mode too. */
+  qr: style('settings-qr', {
+    padding: t.space.xs,
+    background: '#fff',
+    borderRadius: t.radius.md,
+    lineHeight: 0,
+    flexShrink: 0,
+    alignSelf: 'flex-start',
+  }),
+  /** QR code beside its actions; stacks on narrow phones. */
+  qrRow: style('settings-qr-row', {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: t.space.md,
+    alignItems: 'flex-start',
+  }),
+  qrActions: style('settings-qr-actions', {
+    flex: '1 1 12rem',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: t.space.xs,
+  }),
+  mono: style('settings-mono', { fontFamily: `${t.fontFamily.mono}`, overflowWrap: 'anywhere' }),
 }

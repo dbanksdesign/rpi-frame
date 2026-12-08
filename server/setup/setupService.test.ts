@@ -8,7 +8,7 @@ import { createPortalMiddleware } from './portal';
 import type { WifiManager } from './nmcli';
 import type { TailscaleClient } from './tailscale';
 
-function setup(opts: { grace?: number; savedGrace?: number; retryEveryMs?: number; retryWaitMs?: number } = {}) {
+function setup(opts: { grace?: number; savedGrace?: number; noSavedGrace?: number; retryEveryMs?: number; retryWaitMs?: number } = {}) {
   let t = 1_000_000;
   const f = {
     wifiUp: false,
@@ -44,6 +44,7 @@ function setup(opts: { grace?: number; savedGrace?: number; retryEveryMs?: numbe
     pollMs: 1000,
     startupGraceMs: opts.grace ?? 0,
     savedNetworkGraceMs: opts.savedGrace,
+    noSavedNetworkGraceMs: opts.noSavedGrace,
     retryEveryMs: opts.retryEveryMs,
     retryWaitMs: opts.retryWaitMs,
     getLanAddress: () => lanFixture.ip,
@@ -90,7 +91,7 @@ describe('setupService', () => {
   });
 
   it('does not start hotspot during startup grace', async () => {
-    const s = setup({ grace: 60000 });
+    const s = setup({ grace: 60000, noSavedGrace: 60000 });
     s.service.start();
     await s.tick(30000);
     expect(s.service.getState().phase).toBe('NO_WIFI');
@@ -121,7 +122,110 @@ describe('setupService', () => {
     expect(s.wifi.stopHotspot).toHaveBeenCalledTimes(1);
     expect(s.service.isHotspotUp()).toBe(false);
     expect(s.service.getState().hotspot).toBeUndefined();
-    expect(s.service.getState().phase).toBe('NO_TAILSCALE');
+    expect(s.service.getState().phase).toBe('READY');
+    s.service.stop();
+  });
+
+  it('no saved WiFi (new or handed-off frame): hotspot after a short wait, with a countdown', async () => {
+    const s = setup({ grace: 60_000 }); // default noSavedGrace: 15 s
+    s.service.start();
+    await s.tick();
+    const first = s.service.getState();
+    expect(first.hotspot).toBeUndefined();
+    expect(first.progress?.step).toBe('starting');
+    expect(first.progress!.seconds).toBeGreaterThan(10);
+    expect(first.progress!.seconds).toBeLessThanOrEqual(15);
+    await s.advance(10_000);
+    expect(s.service.getState().progress!.seconds).toBeLessThanOrEqual(5);
+    expect(s.wifi.startHotspot).not.toHaveBeenCalled();
+    await s.advance(6_000);
+    expect(s.wifi.startHotspot).toHaveBeenCalledTimes(1);
+    expect(s.service.getState().hotspot).toBeDefined();
+    expect(s.service.getState().progress).toBeUndefined();
+    s.service.stop();
+  });
+
+  it('the setup page lists the networks seen before the hotspot started, not the hotspot', async () => {
+    const s = setup();
+    s.wifi.scan.mockResolvedValueOnce([
+      { ssid: 'Home', signal: 80, secured: true },
+      { ssid: 'PhotoFrame-Setup', signal: 99, secured: true },
+      { ssid: 'Cafe', signal: 40, secured: false },
+    ] as never);
+    s.service.start();
+    await s.tick();
+    expect(s.service.isHotspotUp()).toBe(true);
+    // With the hotspot up a live scan only sees the hotspot: it must not be used.
+    s.wifi.scan.mockResolvedValue([{ ssid: 'PhotoFrame-Setup', signal: 99, secured: true }] as never);
+    const scansBefore = s.wifi.scan.mock.calls.length;
+    expect(await s.service.scanNetworks()).toEqual([
+      { ssid: 'Home', signal: 80, secured: true },
+      { ssid: 'Cafe', signal: 40, secured: false },
+    ]);
+    expect(s.wifi.scan.mock.calls.length).toBe(scansBefore);
+    s.service.stop();
+  });
+
+  it('a rescan that sees nothing keeps the earlier list (Bugbot #4)', async () => {
+    const s = setup();
+    s.wifi.scan.mockResolvedValueOnce([{ ssid: 'Home', signal: 80, secured: true }] as never);
+    s.service.start();
+    await s.tick();
+    // A failed join restarts the hotspot; the radio has not seen anything yet.
+    s.wifi.scan.mockResolvedValue([{ ssid: 'PhotoFrame-Setup', signal: 99, secured: true }] as never);
+    s.f.connectError = new Error('Could not connect — check the password');
+    await s.service.submitWifi('Home', 'wrong', false);
+    expect(s.service.isHotspotUp()).toBe(true);
+    expect(await s.service.scanNetworks()).toEqual([{ ssid: 'Home', signal: 80, secured: true }]);
+    s.service.stop();
+  });
+
+  it('while joining the entered WiFi the screen says so, until the frame is seen online', async () => {
+    const s = setup();
+    s.service.start();
+    await s.tick();
+    let finish!: () => void;
+    s.wifi.connect.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    const job = s.service.submitWifi('Home WiFi', 'pw', false);
+    await vi.advanceTimersByTimeAsync(0);
+    const during = s.service.getState();
+    expect(during.hotspot).toBeUndefined();
+    expect(during.progress).toMatchObject({ step: 'joining', network: 'Home WiFi' });
+    expect(during.progress!.seconds).toBeGreaterThan(50);
+    finish();
+    await job;
+    expect(s.service.getState().progress?.step).toBe('joining'); // not "starting" while the poll catches up
+    s.f.wifiUp = true;
+    await s.tick();
+    expect(s.service.getState().phase).toBe('READY');
+    expect(s.service.getState().progress).toBeUndefined();
+    s.service.stop();
+  });
+
+  it('a new join attempt clears the previous error', async () => {
+    const s = setup();
+    s.service.start();
+    await s.tick();
+    s.f.connectError = new Error('Could not connect — check the password');
+    await s.service.submitWifi('Home', 'wrong', false);
+    expect(s.service.getState().lastError).toBeDefined();
+    let finish!: () => void;
+    s.wifi.connect.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    s.f.connectError = null;
+    const job = s.service.submitWifi('Home', 'right', false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.service.getState().lastError).toBeUndefined();
+    finish();
+    await job;
+    s.service.stop();
+  });
+
+  it('scans live while the hotspot is down', async () => {
+    const s = setup({ grace: 60_000, noSavedGrace: 60_000 });
+    s.service.start();
+    await s.tick();
+    s.wifi.scan.mockResolvedValueOnce([{ ssid: 'Home', signal: 80, secured: true }] as never);
+    expect(await s.service.scanNetworks()).toEqual([{ ssid: 'Home', signal: 80, secured: true }]);
     s.service.stop();
   });
 
@@ -171,36 +275,18 @@ describe('setupService', () => {
     s.service.stop();
   });
 
-  it('fetches tailscale login URL once on entering NO_TAILSCALE and clears it after', async () => {
+  it('online is READY without Tailscale; setup never starts a Tailscale login', async () => {
     const s = setup();
     s.f.wifiUp = true;
-    s.service.start();
-    await s.tick();
-    await s.tick();
-    await s.tick(3000);
-    expect(s.service.getState().phase).toBe('NO_TAILSCALE');
-    expect(s.tailscale.startLogin).toHaveBeenCalledTimes(1);
-    expect(s.service.getState().tailscaleLoginUrl).toBe('https://login.tailscale.com/a/abc');
-    s.f.tsLoggedIn = true;
-    await s.tick();
-    const st = s.service.getState();
-    expect(st.phase).toBe('READY');
-    expect(st.tailscaleLoginUrl).toBeUndefined();
-    expect(st.addresses).toEqual({ mdns: 'photoframe.local', tailnet: '100.1.2.3', lan: '192.168.1.20', adminPort: 80 });
-    s.service.stop();
-  });
-
-  it('retries a failed tailscale login no more than once per 15s', async () => {
-    const s = setup();
-    s.f.wifiUp = true;
-    s.tailscale.startLogin.mockRejectedValue(new Error('boom'));
     s.service.start();
     await s.tick();
     await s.tick(5000);
-    expect(s.tailscale.startLogin).toHaveBeenCalledTimes(1);
-    expect(s.service.getState().lastError).toBe('Could not get a Tailscale login link yet');
-    await s.tick(11000);
-    expect(s.tailscale.startLogin).toHaveBeenCalledTimes(2);
+    expect(s.service.getState().phase).toBe('READY');
+    expect(s.tailscale.startLogin).not.toHaveBeenCalled();
+    expect(s.service.getState().addresses).toEqual({ mdns: 'photoframe.local', lan: '192.168.1.20', adminPort: 80 });
+    s.f.tsLoggedIn = true; // connected later from the admin page
+    await s.tick();
+    expect(s.service.getState().addresses).toEqual({ mdns: 'photoframe.local', tailnet: '100.1.2.3', lan: '192.168.1.20', adminPort: 80 });
     s.service.stop();
   });
 
@@ -280,16 +366,6 @@ describe('setupService', () => {
     c.service.stop();
 
     errSpy.mockClear();
-    const d = setup();
-    d.f.wifiUp = true;
-    d.tailscale.startLogin.mockRejectedValueOnce(new Error('tl boom'));
-    d.service.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(lineFor('tailscale.startLogin')).toHaveLength(1);
-    expect(lineFor('tailscale.startLogin')[0]).toContain('tl boom');
-    d.service.stop();
-
-    errSpy.mockClear();
     const e = setup();
     e.wifi.scan.mockRejectedValueOnce(new Error('scan boom'));
     expect(await e.service.scanNetworks()).toEqual([]);
@@ -352,7 +428,7 @@ describe('setupService', () => {
       s.service.stop();
     });
 
-    it('boots with photos and the router back: normal flow (Tailscale screen if logged out)', async () => {
+    it('boots with photos and the router back: READY, banner gone (Tailscale not needed)', async () => {
       const s = setup();
       s.f.saved = true;
       s.f.photos = true;
@@ -361,10 +437,7 @@ describe('setupService', () => {
       expect(s.service.getState().phase).toBe('READY');
       s.f.wifiUp = true;
       await s.tick();
-      expect(s.service.getState()).toMatchObject({ phase: 'NO_TAILSCALE', showOfflineBanner: false });
-      s.f.tsLoggedIn = true;
-      await s.tick();
-      expect(s.service.getState().phase).toBe('READY');
+      expect(s.service.getState()).toMatchObject({ phase: 'READY', showOfflineBanner: false });
       s.service.stop();
     });
 
@@ -380,8 +453,22 @@ describe('setupService', () => {
       s.service.stop();
     });
 
-    it('without a saved network nothing changes: hotspot after the 60 s grace, no retries', async () => {
-      const s = setup({ grace: 60_000 });
+    it('if NetworkManager cannot say whether WiFi is saved, the short wait is not assumed (Bugbot #4)', async () => {
+      const s = setup({ grace: 60_000, savedGrace: 5 * 60_000 });
+      s.f.saved = true;
+      s.wifi.hasSavedNetwork.mockRejectedValueOnce(new Error('nmcli not ready'));
+      s.service.start();
+      await s.advance(20_000);
+      // Not the 15 s no-saved-WiFi wait; once nmcli answers, the saved-WiFi wait applies.
+      expect(s.wifi.startHotspot).not.toHaveBeenCalled();
+      await s.advance(60_000);
+      expect(s.wifi.startHotspot).not.toHaveBeenCalled();
+      expect(s.wifi.hasSavedNetwork.mock.calls.length).toBeGreaterThanOrEqual(2);
+      s.service.stop();
+    });
+
+    it('without a saved network: hotspot after the startup grace, no retries', async () => {
+      const s = setup({ grace: 60_000, noSavedGrace: 60_000 });
       s.f.photos = true;
       s.service.start();
       await s.advance(59_000);
@@ -410,10 +497,19 @@ describe('setupService', () => {
       expect(s.wifi.stopHotspot).toHaveBeenCalledTimes(1);
       expect(s.service.isHotspotUp()).toBe(false);
       expect(s.service.getState().hotspot).toBeUndefined();
+      // Bugbot #4: the screen explains the retry and when the setup network returns.
+      const during = s.service.getState().progress!;
+      expect(during.step).toBe('retrying');
+      expect(during.seconds).toBeGreaterThan(30);
+      expect(during.seconds).toBeLessThanOrEqual(45);
       expect(logSpy.mock.calls.filter((c) => String(c[0]).includes('[setup] retrying the saved WiFi'))).toHaveLength(1);
       s.f.wifiUp = true; // the router is back: NetworkManager autoconnects
+      await s.tick();
+      // Bugbot #4 (low): never a "starting the setup network" flash after a retry that worked.
+      expect(s.service.getState().progress?.step).not.toBe('starting');
       await s.advance(3_000);
-      expect(s.service.getState().phase).toBe('NO_TAILSCALE');
+      expect(s.service.getState().phase).toBe('READY');
+      expect(s.service.getState().progress).toBeUndefined();
       expect(s.wifi.startHotspot).toHaveBeenCalledTimes(1);
       expect(s.service.isHotspotUp()).toBe(false);
       logSpy.mockRestore();

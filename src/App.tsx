@@ -132,12 +132,22 @@ function AppContent() {
   )
 }
 
+/**
+ * react-router's useHref resolves every href against the current route, which turns an
+ * external link like https://login.tailscale.com/… into /manage/https://…. Leave absolute
+ * URLs (any scheme, or protocol-relative) alone.
+ */
+function useRouterHref(href: string) {
+  const resolved = useHref(href)
+  return /^([a-z][a-z\d+.-]*:|\/\/)/i.test(href) ? href : resolved
+}
+
 function Providers({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const compact = useMediaQuery(COMPACT_QUERY)
   return (
     <DesignSystemProvider applyToDocument {...COLOR_MODE}>
-      <RouterProvider navigate={navigate} useHref={useHref}>
+      <RouterProvider navigate={navigate} useHref={useRouterHref}>
         <IconProvider icons={defaultIcons}>
           <ToastProvider placement={compact ? 'top-center' : 'bottom-center'} maxVisibleToasts={2} className={toastRegion}>
             {children}

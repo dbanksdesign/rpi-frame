@@ -1,20 +1,28 @@
 # Building a photo frame
 
-`pi/install.sh` turns stock **Raspberry Pi OS (64-bit, with desktop, bookworm)** on a Raspberry
-Pi 5 into a plug-and-play frame. It is idempotent: re-run it to repair or upgrade a frame.
+`pi/install.sh` turns stock **Raspberry Pi OS (64-bit, with desktop, trixie)** on a Raspberry
+Pi 5 into a plug-and-play frame. Bookworm still works (re-running the installer on an older
+frame), but new frames are built on trixie. It is idempotent: re-run it to repair or upgrade a frame.
+You don't need a git checkout on the Pi: `pi/bootstrap.sh`, attached to every release, downloads
+that release's installer, checks it and runs it (see "Building a frame").
 
 ## What it does (in this order)
 
-1. **Preflight**: checks for bookworm, arm64, systemd, an active NetworkManager, the desktop
-   image (raspi-config, LightDM, the `LXDE-pi-x` session), not running in a container, and that
-   the read-only overlay is off.
-2. **Packages**: Node 26 (LTS) from NodeSource's `node_26.x` repo (Debian 12 only has Node 18; the
-   release workflow builds with Node 26), Chromium, unclutter, Avahi, OpenSSH, Tailscale (from
-   its official bookworm apt repo), plus small tools. Both repo signing keys are downloaded over
-   HTTPS and checked against a pinned fingerprint. No `curl | sh`.
-3. **Users**: a `frame` user (locked password, autologin only) in `video audio input render
+1. **Preflight**: checks for trixie (or bookworm), arm64, systemd, an active NetworkManager, the
+   desktop image (raspi-config, LightDM, the X11 session `rpd-x`, or `LXDE-pi-x` on early
+   bookworm), the disk tools, not running in a container, and that the read-only overlay is off.
+2. **Disk layout**, before any package (an unexpanded card has only a few hundred MiB free):
+   if there is no `FRAMEDATA` partition yet and the card was not expanded on first boot, it grows
+   the root partition and filesystem to 16 GiB, online (`sfdisk -N`, `partx --update`,
+   `resize2fs`). Then `/data` comes from the ext4 partition labelled `FRAMEDATA`, created in the
+   rest of the card if needed (see below).
+3. **Packages**: Node 26 (LTS) from NodeSource's `node_26.x` repo (Debian only has an older Node;
+   the release workflow builds with Node 26), Chromium (trixie images no longer include it),
+   unclutter, Avahi, OpenSSH, Tailscale (from its official apt repo for this release), plus
+   small tools. Both repo signing keys are downloaded over HTTPS and checked against a pinned
+   fingerprint. No `curl | sh`.
+4. **Users**: a `frame` user (locked password, autologin only) in `video audio input render
    netdev`, and `tailscale set --operator=frame` so the server can run `tailscale up` itself.
-4. **Data partition**: `/data` comes from the ext4 partition labelled `FRAMEDATA` (see below).
 5. **Data layout**: `/data`, `/data/releases`, `/data/system`, `/data/log` are root-owned.
    `frame` owns only `/data/uploads` and `/data/data`. `/data/current` and
    `/data/update-status.json` are written by the updater (root).
@@ -22,7 +30,10 @@ Pi 5 into a plug-and-play frame. It is idempotent: re-run it to repair or upgrad
    `/var/lib/tailscale`, plus `/etc/fake-hwclock.data`, so WiFi, Tailscale and the clock
    survive the read-only root. Existing profiles are moved to `/data`: copied, then each
    original is deleted from root once its copy is verified identical. The mounts are ordered
-   before NetworkManager and tailscaled.
+   before NetworkManager and tailscaled. On trixie, Imager's WiFi is a netplan profile in
+   `/etc/netplan` (on the read-only root, so a deletion there would come back at reboot): it is
+   copied as a NetworkManager keyfile to `/data` (same UUID) and the YAML is deleted. Swap is
+   set to zram only, since a swap file on the overlay would sit in RAM.
 7. **Updater**: `/usr/local/sbin/frame-update`, plus a sudoers rule that lets `frame` run only
    `systemd-run --collect --unit=frame-update /usr/local/sbin/frame-update v…`.
 8. **systemd units** (`pi/units/`): `photo-frame-server.service` and `power-log.service`, plus
@@ -32,8 +43,10 @@ Pi 5 into a plug-and-play frame. It is idempotent: re-run it to repair or upgrad
 10. **SSH**: the owner's public key is added for the user running the installer. Then password
     and root login are switched off. That last part is skipped if the key could not be installed.
 11. **Kiosk**: X11 session, LightDM autologin of `frame`, and `start.sh` from
-    `~frame/.config/lxsession/LXDE-pi/autostart`.
-12. **Hostname**: `<name>`, reachable as `<name>.local` via Avahi.
+    `~frame/.config/lxsession/rpd-x/autostart` (`LXDE-pi/autostart` on early bookworm).
+12. **Hostname**: `<name>`, reachable as `<name>.local` via Avahi. Then cloud-init is disabled
+    (on trixie it would put Imager's hostname back at every boot) and Imager's seed files on the
+    boot partition are deleted: `network-config` holds the WiFi password in plain text.
 13. **First release**: runs `frame-update <tag>`, which downloads the release, starts the server
     and health-checks it. This is the installer's smoke test.
 14. **Overlay filesystem, last**: a read-only root (and boot partition), so pulling the plug
@@ -56,7 +69,7 @@ It never reboots by itself.
 - `--name`: hostname, `^[a-z][a-z0-9-]{0,30}$` and not ending in `-`. Default `photoframe`.
 - `--data-partition`:
   - `auto` (default): use the `FRAMEDATA` partition, or create one in at least 2 GiB of
-    unallocated space after the root partition.
+    unallocated space after the root partition (after growing an unexpanded root to 16 GiB).
   - `<device>`: use that partition. An ext4 partition is only relabelled; an empty one is
     formatted. Anything else is refused.
   - `none`: `/data` is a plain directory and the overlay is **not** enabled.
@@ -73,18 +86,26 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
 
 ## Building a frame (owner)
 
-1. Flash **Raspberry Pi OS (64-bit)** (with desktop) using Raspberry Pi Imager. Set a user and
-   your WiFi in Imager's settings. You don't need to enable SSH there: the installer sets it up.
-   On the first boot the OS grows the root partition to fill the card, so add the data partition
-   afterwards (next section).
-2. Create the `FRAMEDATA` partition (next section).
+1. Flash **Raspberry Pi OS (64-bit)** (with desktop, trixie) using Raspberry Pi Imager. Set a
+   user and your WiFi in Imager's settings. You don't need to enable SSH there: the installer
+   sets it up.
+2. **Before the first boot**, stop the card from filling itself (next section): one word to
+   delete in `cmdline.txt`.
 3. Boot, open a terminal (or SSH on the LAN), then:
+   ```
+   curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/latest/download/bootstrap.sh
+   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
+   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe
+   ```
+   Run it from the LAN, not over Tailscale: the first run restarts `tailscaled`.
+   `bootstrap.sh` takes the same options as `install.sh` (see "Flags") plus `--tag`; see
+   "Installing without a checkout" below for what it does. To install from a branch or a local
+   change instead, use a checkout:
    ```
    git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame
    ./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
    ./pi/install.sh --owner-key ~/owner.pub --name photoframe
    ```
-   Run it from the LAN, not over Tailscale: the first run restarts `tailscaled`.
 4. `sudo reboot`, then test it on your own WiFi, Tailscale and photos. When it works, see
    "Handing the frame over" below.
 
@@ -93,9 +114,57 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
    once an identical copy is on `/data`. If it keeps one (no identical copy), it prints a
    WARNING naming the file: delete that file by hand.
 
-### One-time manual step: the FRAMEDATA partition
+### Installing without a checkout
 
-The overlay needs `/data` on its own partition, and Pi OS fills the card on first boot. Pick one:
+Each release has three pairs of assets: the app (`frame-vX.Y.Z.tar.gz`), the installer
+(`frame-installer-vX.Y.Z.tar.gz`: `pi/` without its tests, plus `start.sh`) and `bootstrap.sh`,
+each with a `.sha256`. `bootstrap.sh` defaults to the release it came from (`--tag vX.Y.Z`
+picks another). It:
+
+1. downloads `frame-installer-<tag>.tar.gz` and its `.sha256` from that GitHub release over HTTPS
+   (redirects must stay HTTPS) and refuses to go on unless the checksum matches and the archive
+   holds only plain files and directories under `pi/`, `start.sh` and `VERSION`;
+2. unpacks it, root-owned, to `/usr/local/lib/photo-frame/installer/<tag>`, points
+   `installer/current` at it and removes older tags there;
+3. runs `installer/current/pi/install.sh --tag <tag>` with your other arguments, so the app
+   release always matches the installer.
+
+With `--dry-run` it installs nothing and needs no root: it unpacks to a temp dir, runs
+`install.sh --dry-run` from there and deletes it. The installer stays on the frame:
+`prepare-handoff.sh` and later re-runs use `/usr/local/lib/photo-frame/installer/current/pi/`
+(in a checkout, `./pi/` as before). The install summary prints the exact handoff command.
+
+Nothing is piped to a shell: you download `bootstrap.sh`, can read it, then run it. To pin
+the bootstrap itself to a release, fetch it from that release and check it first:
+
+```
+curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/vX.Y.Z/bootstrap.sh
+curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/vX.Y.Z/bootstrap.sh.sha256
+sha256sum -c bootstrap.sh.sha256
+```
+
+The same caveat as for the app applies ("Publishing a release"): every `.sha256` comes from the
+same release as the file it checks, so it catches a broken download, not a compromised release.
+
+### One-time manual step: keep the card from filling itself
+
+The overlay needs `/data` on its own partition, and Pi OS grows its root partition to fill the
+card on first boot. On trixie that only happens when the kernel command line has the word
+`resize`, so stop it before the first boot:
+
+1. After Imager has written the card, take it out and put it back in. A volume called `bootfs`
+   appears (macOS, Windows and Linux can all read it).
+2. Open `cmdline.txt` on it in a plain-text editor. It is one long line. Delete the word
+   `resize` (and one of the spaces around it). Change nothing else. Save, eject.
+3. Boot the Pi. `lsblk` shows root at about 5 GiB with the rest of the card unallocated.
+
+The installer then grows root to 16 GiB (less on a small card, always leaving at least 2 GiB)
+and creates `FRAMEDATA` in the rest. Skipping the `resize` step also skips Pi OS giving the card
+a new random disk ID, which only matters if two cards from the same image are plugged into one
+machine.
+
+If the card was already expanded (it booted once with `resize` still there), either re-flash it
+and do the above, or shrink root on another Linux machine:
 
 - **GParted**: put the card in another Linux machine. Shrink the root (ext4) partition so that at
   least 2 GiB (ideally most of the card, for photos) is unallocated after it. Either create an
@@ -116,9 +185,11 @@ When the frame is ready to give away, run this on it at a keyboard, or over SSH 
 (WiFi or Ethernet). **Not over Tailscale**: the script logs Tailscale out part-way through.
 
 ```
-sudo ./pi/prepare-handoff.sh --dry-run --clear-photos     # review the plan, changes nothing
-sudo ./pi/prepare-handoff.sh --clear-photos               # or --keep-photos
+sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos   # review the plan, changes nothing
+sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --clear-photos             # or --keep-photos
 ```
+
+(From a git checkout: `sudo ./pi/prepare-handoff.sh ...`. The install summary prints the path.)
 
 Exactly one of `--clear-photos` (delete everything in `/data/uploads` and reset the slideshow)
 or `--keep-photos` (the photos are the gift) is required. It lists what it will remove and asks
@@ -127,6 +198,9 @@ power log and journal, logs Tailscale out and wipes its saved identity, deletes 
 profile (the `Hotspot` one too), syncs and powers the frame off. The WiFi step is last because
 it drops an SSH session that runs over WiFi. Other flags: `--no-shutdown`, `--force` (run on a
 machine that does not look installer-built), `--dry-run`. Running it again is harmless.
+It refuses to start if a WiFi password could survive it: netplan YAML in `/etc/netplan` or
+Imager's `network-config` on the boot partition. The installer removes both, so re-run it first
+(`--force` only warns).
 
 It keeps your SSH key, the installed release, and Ethernet profiles. The deletions are
 permanent even with the overlay on, because they live on `/data`. Afterwards, delete the frame
@@ -143,12 +217,18 @@ Unplug it only after the green LED stops flashing.
 
 ## First boot (the brother)
 
-Plug it in. The screen shows "join WiFi `PhotoFrame-Setup`" with a QR code and password. On his
-phone the setup page opens, he picks his WiFi and the frame's screen says whether it worked.
-Next the screen shows a Tailscale login QR. He signs in with his account and shares the machine
-with the owner. Then the slideshow starts, and the admin page is at
-`http://<name>.local` (port 80; the app also still listens on 3000). The ready card also shows the frame's current LAN IP URL, and its QR encodes that, so it works on phones without mDNS. The owner can now reach it over Tailscale (`ssh <user>@<tailscale
-name>` with the owner key, and the admin page).
+Plug it in. For about 15 seconds the screen shows "Getting ready for setup…" with a spinner and
+a countdown, then "join WiFi `PhotoFrame-Setup`" with a QR code and password. On his phone the
+setup page opens; he picks his WiFi from the list of nearby networks (or types its name), can tick
+"Show password" to check a long password, and the frame's screen says whether it worked. Then the
+"You're all set" card shows the admin page address, `http://<name>.local` (port 80; the app also
+still listens on 3000), and the frame's current LAN IP URL; its QR encodes the LAN IP, so it works
+on phones without mDNS. After that the slideshow starts.
+
+Remote access is optional and not part of setup: on the admin page, **Remote Access → Connect to
+Tailscale** shows a sign-in link and QR. Once he has signed in and shared the machine with the
+owner (Tailscale admin console → Machines → this frame → Share), the owner can reach it over
+Tailscale (`ssh <user>@<tailscale name>` with the owner key, and the admin page).
 
 ## Publishing a release
 
@@ -156,9 +236,11 @@ name>` with the owner key, and the admin page).
 git tag vX.Y.Z && git push --tags
 ```
 
-The release workflow runs the tests (vitest, the updater, release, installer dry-run and
-handoff suites), builds `frame-vX.Y.Z.tar.gz` + `.sha256` and attaches them to the GitHub
-release. The admin page's Update button (and a fresh install) then picks it up.
+The release workflow runs the tests (vitest, the updater, release, installer dry-run, handoff
+and bootstrap suites), builds `frame-vX.Y.Z.tar.gz`, `frame-installer-vX.Y.Z.tar.gz` and
+`bootstrap.sh` (each + `.sha256`) and attaches them to the GitHub release. The admin page's
+Update button (and a fresh install) then picks it up, and
+`releases/latest/download/bootstrap.sh` now installs it.
 
 The `.sha256` checksum protects against a corrupted or truncated download, **not** against a
 compromised release: it comes from the same GitHub release as the tarball, so anyone who can
@@ -169,19 +251,25 @@ frame's root-run updater installs. Keep that set of people small: add a reposito
 
 ## Maintaining a frame
 
+On a frame set up with `bootstrap.sh` the installer is in `/usr/local/lib/photo-frame/installer/current/pi/`; in a git
+checkout it is `./pi/`. Below, `pi/install.sh` means whichever one the frame has.
+
 ```
-./pi/install.sh --owner-key ~/owner.pub --writable     # turns the overlay off
+/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable   # turns the overlay off
 sudo reboot
 # ... make changes (apt upgrade, edit config, re-run install.sh to repair) ...
-./pi/install.sh --owner-key ~/owner.pub                # turns the overlay back on (last step)
+/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub              # turns the overlay back on (last step)
 sudo reboot
 ```
 
 If the overlay is still on, a normal run refuses, because its changes would be lost at the next
 reboot. With `--writable` it only turns the overlay off; reboot and re-run. A release that needs
-a new system package also needs `install.sh` to be re-run.
+a new system package also needs `install.sh` to be re-run. To move a bootstrapped frame to a
+newer installer, turn the overlay off as above, then run the new release's `bootstrap.sh` with
+the usual arguments (it replaces `installer/current`; with the overlay on, that would be lost at
+the next reboot).
 
-**Disable the overlay only with `./pi/install.sh --owner-key ~/owner.pub --writable`, never from the `raspi-config`
+**Disable the overlay only with `pi/install.sh --owner-key ~/owner.pub --writable`, never from the `raspi-config`
 menu.** The installer writes the token as `overlayroot=tmpfs:recurse=0`, and raspi-config's
 disable no longer matches that form, so the menu would leave the frame read-only.
 
@@ -192,7 +280,7 @@ pre-overlay line, so restoring it boots the frame **writable, with the overlay o
 leaves a clean backup alone; a backup that still has a token (written by an earlier installer
 version, after raspi-config) is replaced by the same line without it, and the old file is kept
 once as `cmdline.txt.photo-frame.orig.old`. The normal way to turn the overlay off is still
-`sudo ./pi/install.sh --owner-key ~/owner.pub --writable`. Only if a Pi fails to boot after an install, or you cannot log
+`pi/install.sh --owner-key ~/owner.pub --writable`. Only if a Pi fails to boot after an install, or you cannot log
 in to run that, put the card in another machine and copy `cmdline.txt.photo-frame.orig` over
 `cmdline.txt`; then boot, and re-run the installer to turn the overlay back on.
 
@@ -200,8 +288,14 @@ in to run that, put the card in another machine and copy `cmdline.txt.photo-fram
 
 `npm run test:install` (`pi/test/install-dry-run.test.sh`) is offline and needs no root. It checks
 the dry-run plan and order, argument validation, the sudoers text (with `visudo -cf` when
-installed), the partition planner, the unit files (with `systemd-analyze verify` when installed)
+installed), the root-grow and partition planners, the unit files (with `systemd-analyze verify` when installed)
 and the polkit rule.
+
+`npm run test:bootstrap` (`pi/test/bootstrap.test.sh`) runs `bootstrap.sh` against `file://`
+release fixtures: tag validation, checksum mismatch and unexpected archive entries refused,
+arguments passed through, the `current` switch, `--dry-run` installing nothing, and an end-to-end
+dry run of a bundle built by `scripts/make-release.sh`. `npm run test:release` checks the bundle's
+contents and checksums.
 
 ## Not verified on real hardware
 
@@ -210,7 +304,7 @@ The step-by-step test script for all of this is [`pi/ACCEPTANCE.md`](ACCEPTANCE.
 These were checked offline (package indexes, `raspi-config` source, containers), but not yet on a
 real Pi 5. Run through them on the test Pi:
 
-- **Node 26 from NodeSource on bookworm arm64.** The `node_26.x` repo, its signature (checked
+- **Node 26 from NodeSource on trixie arm64.** The `node_26.x` repo, its signature (checked
   against the pinned key) and the package index were verified from a build machine, and the app's
   tests and `sharp` pass on Node 26 in a container. The nodejs package itself is unverified on a
   real Pi 5: check `node --version` prints `v26.x` and the server and `sharp` run.
@@ -229,13 +323,18 @@ real Pi 5. Run through them on the test Pi:
   `x-systemd.before=tailscaled.service`. The generator output was checked in a container. Still
   to check: after a power cut, NetworkManager and tailscaled come up with the `/data` copies.
 - Step 1 preflight on a real Pi (`systemd-detect-virt`, the os-release values).
-- Step 2: the full apt run on Pi OS, including `chromium` providing `chromium-browser` (it does
-  according to the Raspberry Pi archive's file index), and installing `overlayroot`.
-- Step 3: `tailscale set --operator=frame`, and `tailscale up` run by `frame` from the service.
-- Step 4: creating a partition on the live boot card (`sfdisk --append --no-reread` on a disk
-  that is in use, then `partx --add`). This was tested only on image files and loop devices.
+- Step 2: growing root on the live boot card (`sfdisk --no-reread -N 2`, `partx --update`,
+  online `resize2fs`), then creating a partition (`sfdisk --append --no-reread`, then
+  `partx --add`). Both were tested only as offline planners and dry runs.
+- Step 3: the full apt run on trixie, including `chromium` (`/usr/bin/chromium`) and
+  `overlayroot` (Debian's package; raspi-config's `enable_overlayfs` is unchanged on trixie).
+- Step 4: `tailscale set --operator=frame`, and `tailscale up` run by `frame` from the service.
 - Step 6: the bind mounts at boot (ordering, `nofail`), NetworkManager picking up profiles after
-  `nmcli connection reload`, and the fake-hwclock `RequiresMountsFor=/data` drop-in.
+  `nmcli connection reload`, and the fake-hwclock `RequiresMountsFor=/data` drop-in. On trixie:
+  the netplan-to-keyfile move keeping the WiFi connected, and new profiles (the setup page,
+  the `Hotspot`) being saved as keyfiles in `/etc/NetworkManager/system-connections`, not in
+  `/etc/netplan`. Raspberry Pi's NetworkManager changelog says it writes only `netplan-*`
+  profiles to netplan, but this was not tried with root.
 - Step 7: the server's update button working end to end through sudo and systemd-run.
 - Step 8: the server unit with `ProtectHome=read-only` (plus `XAUTHORITY`, so Display Off/On can
   reach X) and `PrivateTmp=yes`, binding port 80 through `AmbientCapabilities`, the
@@ -244,7 +343,7 @@ real Pi 5. Run through them on the test Pi:
   `address=/#/10.42.0.1` captive DNS making phones open the portal.
 - Step 10: key-only SSH over a Tailscale node shared between tailnets.
 - Step 11: `raspi-config nonint do_wayland W1` and LightDM autologin of `frame` into
-  `LXDE-pi-x`. The installer also comments out `autologin-user=` in `lightdm.conf`, in case
+  `rpd-x` (the session file and raspi-config's W1 mapping were read on a trixie Pi). The installer also comments out `autologin-user=` in `lightdm.conf`, in case
   that file overrides the drop-in. The user `autostart` file replacing the system one (so no
   panel) is also unchecked.
 - Step 14: `raspi-config nonint enable_overlayfs` / `enable_bootro` / `disable_overlayfs` /

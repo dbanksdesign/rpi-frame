@@ -1,5 +1,7 @@
 import { Alert, Button, Card, ColorModeToggle, Heading, Spinner, Switch, Text } from '@var-ui/react'
 import { useDisplay } from '../../context/DisplayContext'
+import RemoteAccess from '../RemoteAccess'
+import ScreenOrientation from '../ScreenOrientation'
 import UpdatePanel from '../UpdatePanel'
 import { settings, sheet, switchTarget } from './admin.styles'
 
@@ -61,7 +63,9 @@ export function FrameSection() {
         Frame
       </Heading>
       <ScreenCard />
+      <ScreenOrientation />
       <UpdatePanel />
+      <RemoteAccess />
       <AppearanceCard />
     </>
   )

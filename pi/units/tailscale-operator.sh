@@ -14,6 +14,10 @@
 # Env (tests): FRAME_TAILSCALE_OPERATOR (default frame), FRAME_TAILSCALE_WAIT
 #   (seconds, default 15).
 set -u
+# Character ranges in [[ =~ ]] ([a-z], [ -~], [0-9a-f]) follow the locale's
+# collation, and under e.g. en_GB.UTF-8 they are not ASCII ranges, so valid
+# input is rejected. Compare by byte value whatever the user's locale.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 OPERATOR="${FRAME_TAILSCALE_OPERATOR:-frame}"
 WAIT="${FRAME_TAILSCALE_WAIT:-15}"

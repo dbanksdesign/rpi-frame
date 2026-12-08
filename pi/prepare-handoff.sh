@@ -32,12 +32,19 @@
 #   FRAME_DATA_DIR. A background `tail -f` keeps showing it while the terminal lives.
 #   FRAME_HANDOFF_TAILSCALE_TIMEOUT (default 10) -- seconds one `tailscale status`
 #   or `tailscale set` may take before it is treated as failed.
+#   FRAME_HANDOFF_NETPLAN_DIR (default /etc/netplan) and FRAME_HANDOFF_BOOT_DIR
+#   (default /boot/firmware) -- where leftover WiFi settings are looked for
+#   (see check_wifi_sources); tests point them at temp dirs.
 #   FRAME_HANDOFF_TEST_ALLOW_NONROOT=1 (tests only) lets a non-root user run for
 #   real; it is refused for the default /data.
 #
 # Exit codes: 0 ok; 1 aborted or a step failed (no shutdown); 2 bad arguments;
 #   3 does not look like an installer-built frame (use --force); 4 not root.
 set -euo pipefail
+# Character ranges in [[ =~ ]] ([a-z], [ -~], [0-9a-f]) follow the locale's
+# collation, and under e.g. en_GB.UTF-8 they are not ASCII ranges, so valid
+# input is rejected. Compare by byte value whatever the user's locale.
+if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 TOTAL_STEPS=7
 SERVER_UNIT="photo-frame-server.service"
@@ -67,6 +74,8 @@ TAIL_PID=
 # Seconds a single tailscale query may take (a hung daemon must not block the run).
 TS_TIMEOUT="${FRAME_HANDOFF_TAILSCALE_TIMEOUT:-10}"
 OPERATOR_TRIES=10
+NETPLAN_DIR="${FRAME_HANDOFF_NETPLAN_DIR:-/etc/netplan}"
+BOOT_SEED_DIR="${FRAME_HANDOFF_BOOT_DIR:-/boot/firmware}"
 
 # ---- output helpers ----------------------------------------------------------
 step() { printf '\n[%s/%s] %s\n' "$1" "$TOTAL_STEPS" "$2"; }
@@ -375,6 +384,26 @@ print_summary() {
   echo
 }
 
+# check_wifi_sources: copies of a WiFi password that deleting NetworkManager
+# profiles cannot remove for good: netplan YAML (trixie; on the read-only
+# root, so a deletion comes back at the next boot) and Imager's cloud-init
+# network-config on the boot partition. install.sh moves the first into
+# /data and deletes the second; finding either means it has not run since.
+# Refuses (exit 1) unless --force, which only warns.
+check_wifi_sources() {
+  local f found=()
+  for f in "$NETPLAN_DIR"/*.yaml "$BOOT_SEED_DIR/network-config"; do
+    if [[ -e "$f" ]]; then found+=("$f"); fi
+  done
+  if ((${#found[@]} == 0)); then return 0; fi
+  for f in "${found[@]}"; do warn "WiFi settings outside NetworkManager's saved profiles: $(printable "$f")"; done
+  if [[ $DRY -eq 1 || $FORCE -eq 1 ]]; then
+    warn "a real run refuses this without --force: the WiFi password there would survive the handoff"
+    return 0
+  fi
+  die "these files can hold a WiFi password that this script cannot delete for good. Re-run pi/install.sh (it moves netplan profiles to $DATA_REAL and deletes Imager's files; if the overlay is on: --writable, reboot, re-run), then run this again" 1
+}
+
 step_preflight() {
   step 1 "Preflight"
   say "data root: $DATA_REAL"
@@ -389,6 +418,7 @@ step_preflight() {
     if [[ -r /proc/cmdline ]] && grep -q 'overlayroot=' /proc/cmdline; then
       warn "the read-only overlay is active; $DATA_REAL is persistent either way"
     fi
+    check_wifi_sources
     return 0
   fi
   if [[ $EUID -ne 0 && "${FRAME_HANDOFF_TEST_ALLOW_NONROOT:-}" != 1 ]]; then
@@ -408,6 +438,7 @@ step_preflight() {
   if [[ -r /proc/cmdline ]] && grep -q 'overlayroot=' /proc/cmdline; then
     warn "the read-only overlay is active; $DATA_REAL is persistent either way, so this is fine"
   fi
+  check_wifi_sources
   if command -v nmcli > /dev/null 2>&1; then
     list_wifi || die "nmcli could not list the connections; is NetworkManager running?"
   fi

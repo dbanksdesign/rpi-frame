@@ -15,6 +15,8 @@ import { createSetupService } from './setup/setupService';
 import { createPortalMiddleware } from './setup/portal';
 import { createSetupRouter, createDisabledSetupRouter } from './routes/setup';
 import { createSystemRouter } from './routes/system';
+import { createDisplayRouter } from './routes/display';
+import { createRemoteAccessRouter } from './routes/remoteAccess';
 
 const app = express();
 const server = createServer(app);
@@ -39,13 +41,16 @@ const uploadsPath = path.join(getDataRoot(), 'uploads');
 console.log('Serving uploads from:', uploadsPath);
 app.use('/uploads', express.static(uploadsPath));
 
-// Setup (WiFi / Tailscale onboarding). FRAME_SETUP=off disables it for dev machines.
+// One Tailscale client for setup (tailnet address) and the admin page's remote access.
+const tailscale = createTailscaleClient(run);
+
+// Setup (WiFi onboarding). FRAME_SETUP=off disables it for dev machines.
 if (process.env.FRAME_SETUP === 'off') {
   app.use('/api/setup', createDisabledSetupRouter(() => adminPort));
 } else {
   const setupService = createSetupService({
     wifi: createWifiManager(run),
-    tailscale: createTailscaleClient(run),
+    tailscale,
     now: () => Date.now(),
     hasPhotos: () => {
       try {
@@ -65,6 +70,10 @@ if (process.env.FRAME_SETUP === 'off') {
 // router. They sit ahead of the global JSON parser because the update route has
 // its own parser and error handler (malformed bodies must not be logged).
 app.use('/api', createSystemRouter());
+// Screen rotation (own JSON parser too).
+app.use('/api', createDisplayRouter());
+// Remote access (Tailscale), optional, from the admin page.
+app.use('/api', createRemoteAccessRouter(tailscale));
 
 // Global JSON parser goes after the setup and system routers, which have their own.
 app.use(express.json());
