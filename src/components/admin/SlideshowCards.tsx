@@ -4,7 +4,6 @@ import {
   AlertDialog,
   Button,
   Card,
-  Heading,
   Icon,
   Select,
   Text,
@@ -19,7 +18,6 @@ import { folderGlyph, plusGlyph, trashGlyph } from '../../icons'
 import { fullWidth, optionRow, page, settings, sheet } from './admin.styles'
 import { api, errorMessage, jsonInit } from './api'
 import { DURATION_PRESETS, describeDuration, fromMs, toMs, validateDuration, type TimeUnit } from './duration'
-import { WatchHereButton } from './NowPlaying'
 import { Sheet } from './Sheet'
 import { dismissTopic, notify, NOT_CONNECTED } from './notify'
 
@@ -34,7 +32,7 @@ function plural(n: number, word: string) {
 
 // ── What's playing ────────────────────────────────────────────────────────────
 
-function PlayingCard() {
+export function PlayingCard() {
   const { images, activeImages, collections, slideshowState, setActiveCollection } = useWebSocket()
   const activeId = slideshowState.activeCollectionId ?? ''
   const activeCollection = collections.find((c) => c.id === activeId)
@@ -72,7 +70,6 @@ function PlayingCard() {
             collection.
           </Alert>
         )}
-        <WatchHereButton />
       </div>
     </Card>
   )
@@ -86,7 +83,7 @@ const UNIT_OPTIONS = [
   { value: 'hours', label: 'hours' },
 ]
 
-function DurationCard() {
+export function DurationCard() {
   const { slideshowState, setDuration } = useWebSocket()
   const current = slideshowState.duration
   const isPreset = DURATION_PRESETS.some((p) => Number(p.value) === current)
@@ -305,7 +302,7 @@ export function CollectionForm({ open, onOpenChange, editing }: CollectionFormPr
   )
 }
 
-function CollectionsCard() {
+export function CollectionsCard() {
   const { images, collections, slideshowState, setActiveCollection } = useWebSocket()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Collection | null>(null)
@@ -475,36 +472,16 @@ function CollectionsCard() {
 }
 
 /** Placeholder cards until the frame sends its settings, so nothing shows made-up values. */
-function LoadingCards() {
+export function LoadingCards({ titles }: { titles: string[] }) {
   return (
     <div className={page.stack} aria-busy="true">
-      <VisuallyHidden role="status">Loading slideshow settings…</VisuallyHidden>
-      {['What’s playing', 'Time per photo', 'Collections'].map((title) => (
+      <VisuallyHidden role="status">Loading…</VisuallyHidden>
+      {titles.map((title) => (
         <Card key={title} title={title}>
           <Skeleton shape="rect" className={settings.skeletonField} />
           <Skeleton shape="text" className={settings.skeletonLine} />
         </Card>
       ))}
     </div>
-  )
-}
-
-export function SlideshowSection() {
-  const { hasData } = useWebSocket()
-  return (
-    <>
-      <Heading level={2} size="lg" id="slideshow-heading">
-        Slideshow
-      </Heading>
-      {hasData ? (
-        <>
-          <PlayingCard />
-          <DurationCard />
-          <CollectionsCard />
-        </>
-      ) : (
-        <LoadingCards />
-      )}
-    </>
   )
 }

@@ -1,10 +1,10 @@
-import { Alert, Button, Card, ColorModeToggle, Heading, Spinner, Switch, Text } from '@var-ui/react'
-import { useDisplay } from '../../context/DisplayContext'
-import RemoteAccess from '../RemoteAccess'
-import ScreenOrientation from '../ScreenOrientation'
-import UpdatePanel from '../UpdatePanel'
+import { Alert, Button, Card, Heading, Spinner, Switch, Text } from '@var-ui/react'
+import { useDisplay } from '../../../context/DisplayContext'
+import RemoteAccess from '../../RemoteAccess'
+import ScreenOrientation from '../../ScreenOrientation'
+import UpdatePanel from '../../UpdatePanel'
 import { cx } from 'typestyles'
-import { appearanceToggle, settings, solidSegments, switchRow, switchTarget, switchText } from './admin.styles'
+import { page, settings, switchRow, switchTarget, switchText } from '../admin.styles'
 
 function ScreenCard() {
   const { isOn, pending, error, setPower, clearError } = useDisplay()
@@ -56,42 +56,19 @@ function ScreenCard() {
   )
 }
 
-function AppearanceCard() {
+/** The frame itself: power, how it hangs, software updates and remote access. */
+function FramePage() {
   return (
-    <Card title="Appearance" description="For this page only. The frame isn’t affected.">
-      <ColorModeToggle
-        appearance="iconsAndLabels"
-        includeSystem
-        size="lg"
-        aria-label="Colour scheme"
-        className={cx(appearanceToggle, solidSegments)}
-      />
-    </Card>
-  )
-}
-
-export function FrameSection() {
-  return (
-    <>
+    <section className={cx(page.panel, page.narrow)} aria-labelledby="frame-heading">
       <Heading level={2} size="lg" id="frame-heading">
         Frame
       </Heading>
-      {/* Each card in its own box, so desktop's columns never split one. */}
-      <div>
-        <ScreenCard />
-      </div>
-      <div>
-        <ScreenOrientation />
-      </div>
-      <div>
-        <AppearanceCard />
-      </div>
-      <div>
-        <UpdatePanel />
-      </div>
-      <div>
-        <RemoteAccess />
-      </div>
-    </>
+      <ScreenCard />
+      <ScreenOrientation />
+      <UpdatePanel />
+      <RemoteAccess />
+    </section>
   )
 }
+
+export default FramePage

@@ -1,67 +1,23 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { NavLink } from 'react-router-dom'
 import { Icon } from '@var-ui/react'
 import { tab as tabStyle, tabBar, tabList } from './admin.styles'
-
-export interface BottomTab<T extends string> {
-  value: T
-  label: string
-  icon: ReactNode
-}
-
-interface BottomTabsProps<T extends string> {
-  tabs: BottomTab<T>[]
-  value: T
-  onChange: (value: T) => void
-}
+import { PAGES } from './pages'
 
 /**
- * Phone tab bar (ARIA tabs pattern). Var UI's TabList is a top-of-page nav strip with
- * side-by-side icon + label; a bottom bar needs stacked labels and real tab/tabpanel
- * semantics, so this small app component owns both.
+ * Phone tab bar: one link per admin page, icon stacked over its label like a native tab bar.
+ * NavLink marks the current page with aria-current="page". Hidden on desktop, where the
+ * header carries the same links.
  */
-export function BottomTabs<T extends string>({ tabs, value, onChange }: BottomTabsProps<T>) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
-
-  const onKeyDown = (e: KeyboardEvent, index: number) => {
-    const last = tabs.length - 1
-    const next =
-      e.key === 'ArrowRight' ? (index === last ? 0 : index + 1)
-      : e.key === 'ArrowLeft' ? (index === 0 ? last : index - 1)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? last
-      : null
-    if (next === null) return
-    e.preventDefault()
-    onChange(tabs[next].value)
-    refs.current[next]?.focus()
-  }
-
+export function BottomTabs() {
   return (
-    <nav className={tabBar} aria-label="Sections">
-      <div role="tablist" aria-label="Sections" className={tabList}>
-        {tabs.map((t, i) => {
-          const selected = t.value === value
-          return (
-            <button
-              key={t.value}
-              ref={(el) => {
-                refs.current[i] = el
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${t.value}`}
-              aria-selected={selected}
-              aria-controls={t.value}
-              tabIndex={selected ? 0 : -1}
-              className={tabStyle}
-              onClick={() => onChange(t.value)}
-              onKeyDown={(e) => onKeyDown(e, i)}
-            >
-              <Icon size="lg">{t.icon}</Icon>
-              {t.label}
-            </button>
-          )
-        })}
+    <nav className={tabBar} aria-label="Pages">
+      <div className={tabList}>
+        {PAGES.map((p) => (
+          <NavLink key={p.path} to={`/manage/${p.path}`} className={tabStyle}>
+            <Icon size="lg">{p.icon}</Icon>
+            {p.label}
+          </NavLink>
+        ))}
       </div>
     </nav>
   )
