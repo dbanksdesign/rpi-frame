@@ -140,7 +140,27 @@ sudo systemctl status photo-frame-server.service
 sudo systemctl status photo-frame-display.service
 ```
 
-### Development Mode (for testing)
+### Running it on your computer
+
+You can try the app on a Mac or Linux machine without a Pi:
+
+```bash
+npm install
+npm run dev
+```
+
+Then open `http://localhost:5173/manage` (the admin page) or `http://localhost:5173/slideshow`
+(what the frame shows). Other devices on your network can use `http://<your-computer's-ip>:5173/manage`.
+
+`npm run dev` defaults to two settings for this:
+
+- `FRAME_SETUP=off`: skips the WiFi setup flow, which only works on the Pi.
+- `FRAME_DATA_DIR=.dev-data`: photos and settings go in `.dev-data/` in the project (git ignores it).
+
+Set either one yourself to override it, for example `FRAME_DATA_DIR=~/frame-photos npm run dev`.
+Screen on/off and screen orientation only work on the Pi; on a computer they show an error.
+
+### Development Mode on the Pi (for testing)
 
 If you want to test changes without the systemd services:
 
@@ -150,9 +170,9 @@ sudo systemctl stop photo-frame-server.service
 sudo systemctl stop photo-frame-display.service
 ```
 
-2. **Run the server in development:**
+2. **Run the server in development** (with setup on and the frame's real photos in `/data`, not `.dev-data`):
 ```bash
-npm run dev
+FRAME_SETUP=on FRAME_DATA_DIR=/data npm run dev
 ```
 
 3. **In another terminal, run the display client:**
