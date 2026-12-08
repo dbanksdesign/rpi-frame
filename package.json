@@ -14,7 +14,7 @@
     "test:handoff": "bash pi/test/prepare-handoff.test.sh",
     "test:bootstrap": "bash pi/test/bootstrap.test.sh",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "nodemon --watch server --ext ts --exec tsx server/index.ts",
+    "dev:server": "FRAME_SETUP=${FRAME_SETUP:-off} FRAME_DATA_DIR=${FRAME_DATA_DIR:-.dev-data} nodemon --watch server --ext ts --exec tsx server/index.ts",
     "dev:client": "vite",
     "dev:display": "node display-client.js",
     "build": "npm run build:server && npm run build:client",
