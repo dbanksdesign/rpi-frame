@@ -1,14 +1,14 @@
-import { Alert, Button, Card, Heading, Spinner, Switch, Text } from '@var-ui/react'
-import { useDisplay } from '../../../context/DisplayContext'
-import RemoteAccess from '../../RemoteAccess'
-import ScreenOrientation from '../../ScreenOrientation'
-import UpdatePanel from '../../UpdatePanel'
-import { cx } from 'typestyles'
-import { page, settings, switchRow, switchTarget, switchText } from '../admin.styles'
+import { Alert, Button, Card, Heading, Spinner, Switch, Text } from '@var-ui/react';
+import { useDisplay } from '../../../context/DisplayContext';
+import RemoteAccess from '../../RemoteAccess';
+import ScreenOrientation from '../../ScreenOrientation';
+import UpdatePanel from '../../UpdatePanel';
+import { cx } from 'typestyles';
+import { page, settings, switchRow, switchTarget, switchText } from '../admin.styles';
 
 function ScreenCard() {
-  const { isOn, pending, error, setPower, clearError } = useDisplay()
-  const known = isOn !== null
+  const { isOn, pending, error, setPower, clearError } = useDisplay();
+  const known = isOn !== null;
   const hint = !known
     ? 'Checking…'
     : pending
@@ -17,7 +17,7 @@ function ScreenCard() {
         : 'Turning on…'
       : isOn
         ? 'Turn off at night, no unplugging.'
-        : 'Off. Photos carry on when it’s back.'
+        : 'Off. Photos carry on when it’s back.';
 
   return (
     <Card title="Power" titleEnd={pending ? <Spinner size="sm" label="" /> : undefined}>
@@ -45,7 +45,12 @@ function ScreenCard() {
               <Button size="md" appearance="outline" onClick={clearError}>
                 Dismiss
               </Button>
-              <Button size="md" tone="danger" appearance="solid" onClick={() => void setPower(!(isOn ?? true))}>
+              <Button
+                size="md"
+                tone="danger"
+                appearance="solid"
+                onClick={() => void setPower(!(isOn ?? true))}
+              >
                 Try again
               </Button>
             </div>
@@ -53,7 +58,7 @@ function ScreenCard() {
         )}
       </div>
     </Card>
-  )
+  );
 }
 
 /** The frame itself: power, how it hangs, software updates and remote access. */
@@ -68,7 +73,7 @@ function FramePage() {
       <UpdatePanel />
       <RemoteAccess />
     </section>
-  )
+  );
 }
 
-export default FramePage
+export default FramePage;

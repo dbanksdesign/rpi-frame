@@ -14,7 +14,7 @@ const release = (over: Record<string, unknown> = {}) => ({
 const okFetch = (payload: unknown, status = 200) =>
   vi.fn(
     async (..._a: unknown[]) =>
-      ({ ok: status >= 200 && status < 300, status, json: async () => payload }) as Response
+      ({ ok: status >= 200 && status < 300, status, json: async () => payload }) as Response,
   );
 const okRun = () => vi.fn(async (..._a: unknown[]) => ({ stdout: '', stderr: '' }));
 
@@ -66,8 +66,12 @@ describe('update service', () => {
   });
 
   it('same and older tags are not updates', async () => {
-    expect((await make({ fetch: okFetch(release({ tag_name: 'v1.0.0' })) }).check()).updateAvailable).toBe(false);
-    expect((await make({ fetch: okFetch(release({ tag_name: 'v0.9.0' })) }).check()).updateAvailable).toBe(false);
+    expect(
+      (await make({ fetch: okFetch(release({ tag_name: 'v1.0.0' })) }).check()).updateAvailable,
+    ).toBe(false);
+    expect(
+      (await make({ fetch: okFetch(release({ tag_name: 'v0.9.0' })) }).check()).updateAvailable,
+    ).toBe(false);
   });
 
   it('truncates notes to 2000 chars', async () => {
@@ -76,7 +80,12 @@ describe('update service', () => {
   });
 
   it('ignores drafts, prereleases and odd tags', async () => {
-    for (const over of [{ draft: true }, { prerelease: true }, { tag_name: 'v1.2.0-beta' }, { tag_name: 'latest' }]) {
+    for (const over of [
+      { draft: true },
+      { prerelease: true },
+      { tag_name: 'v1.2.0-beta' },
+      { tag_name: 'latest' },
+    ]) {
       const r = await make({ fetch: okFetch(release(over)) }).check();
       expect(r.updateAvailable).toBe(false);
     }
@@ -87,7 +96,10 @@ describe('update service', () => {
     await make({ fetch: f }).check();
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://api.github.com/repos/phthalo-dev/slate-frame/releases/latest');
-    expect(init.headers).toMatchObject({ Accept: 'application/vnd.github+json', 'User-Agent': 'slate-frame' });
+    expect(init.headers).toMatchObject({
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'slate-frame',
+    });
   });
 
   it('never throws: rejection, 403, 404 and bad JSON give a short error', async () => {
@@ -105,7 +117,7 @@ describe('update service', () => {
             json: async () => {
               throw new SyntaxError('bad');
             },
-          }) as unknown as Response
+          }) as unknown as Response,
       ),
     ];
     for (const f of cases) {
@@ -152,7 +164,15 @@ describe('update service', () => {
   it('rejects invalid tags before anything else, without running', async () => {
     const run = okRun();
     const svc = make({ run });
-    for (const tag of ['1.2.3', 'v1.2', 'v1.2.3; rm -rf /', '--help', 'v1.2.3\n', '', 'v1.2.3-rc1']) {
+    for (const tag of [
+      '1.2.3',
+      'v1.2',
+      'v1.2.3; rm -rf /',
+      '--help',
+      'v1.2.3\n',
+      '',
+      'v1.2.3-rc1',
+    ]) {
       await expect(svc.install(tag)).rejects.toMatchObject({ code: 'invalid-tag' });
     }
     await expect(svc.install(undefined as never)).rejects.toMatchObject({ code: 'invalid-tag' });
@@ -221,7 +241,10 @@ describe('update service', () => {
   it('status: idle by default, reads file, stale running is idle', () => {
     const svc = make();
     expect(svc.status()).toEqual({ state: 'idle' });
-    fs.writeFileSync(statusFile, JSON.stringify({ state: 'running', tag: 'v1.2.0', message: 'Downloading' }));
+    fs.writeFileSync(
+      statusFile,
+      JSON.stringify({ state: 'running', tag: 'v1.2.0', message: 'Downloading' }),
+    );
     expect(svc.status()).toEqual({ state: 'running', tag: 'v1.2.0', message: 'Downloading' });
     const old = new Date(Date.now() - 16 * 60_000);
     fs.utimesSync(statusFile, old, old);
@@ -236,7 +259,12 @@ describe('update service', () => {
 
   it('status reports running between click and first status file', async () => {
     let release!: () => void;
-    const run = vi.fn(() => new Promise<{ stdout: string; stderr: string }>((r) => (release = () => r({ stdout: '', stderr: '' }))));
+    const run = vi.fn(
+      () =>
+        new Promise<{ stdout: string; stderr: string }>(
+          (r) => (release = () => r({ stdout: '', stderr: '' })),
+        ),
+    );
     const svc = make({ run });
     const p = svc.install('v1.2.0');
     expect(svc.status().state).toBe('running');

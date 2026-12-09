@@ -73,7 +73,10 @@ export function mdnsName(hostname: string): string {
 
 async function defaultHasInternet(): Promise<boolean> {
   try {
-    await fetch('https://controlplane.tailscale.com', { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+    await fetch('https://controlplane.tailscale.com', {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(3000),
+    });
     return true;
   } catch {
     return false;
@@ -83,7 +86,8 @@ async function defaultHasInternet(): Promise<boolean> {
 function generatePassword(): string {
   const bytes = crypto.randomBytes(PASSWORD_LENGTH);
   let out = '';
-  for (let i = 0; i < PASSWORD_LENGTH; i++) out += PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
+  for (let i = 0; i < PASSWORD_LENGTH; i++)
+    out += PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
   return out;
 }
 
@@ -165,7 +169,8 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
           adminPort: deps.getAdminPort?.() ?? 3000,
         },
       };
-      if (hotspotUp && sessionPassword) state.hotspot = { ssid: HOTSPOT_SSID, password: sessionPassword };
+      if (hotspotUp && sessionPassword)
+        state.hotspot = { ssid: HOTSPOT_SSID, password: sessionPassword };
       else if (phase === 'NO_WIFI') state.progress = progress();
       if (lastError) state.lastError = lastError;
       return state;
@@ -218,7 +223,11 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
   function progress(): SetupProgress {
     const secondsUntil = (t: number) => Math.max(0, Math.ceil((t - now()) / 1000));
     if (busy) {
-      return { step: busy.step, seconds: secondsUntil(busy.until), ...(busy.network ? { network: busy.network } : {}) };
+      return {
+        step: busy.step,
+        seconds: secondsUntil(busy.until),
+        ...(busy.network ? { network: busy.network } : {}),
+      };
     }
     return { step: 'starting', seconds: secondsUntil(startedAt + graceMs) };
   }
@@ -310,7 +319,9 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
     if (pendingSubmits > 0 || !timer || setupPageInUse()) return;
     if ((await savedNetwork()) !== true) return;
     if (pendingSubmits > 0 || !timer || setupPageInUse()) return;
-    console.log(`[setup] retrying the saved WiFi: hotspot off for up to ${Math.round(retryWaitMs / 1000)} s`);
+    console.log(
+      `[setup] retrying the saved WiFi: hotspot off for up to ${Math.round(retryWaitMs / 1000)} s`,
+    );
     const deadline = now() + retryWaitMs;
     busy = { step: 'retrying', until: deadline };
     let online = false;
@@ -407,7 +418,8 @@ export function createSetupService(deps: SetupServiceDeps): SetupService {
       if (phase === 'NO_WIFI') {
         const inGrace = now() - startedAt < graceMs;
         if (!hotspotUp && !inGrace) await startHotspot();
-        else if (hotspotUp && now() - hotspotSince >= retryEveryMs && !setupPageInUse()) await retrySavedNetwork();
+        else if (hotspotUp && now() - hotspotSince >= retryEveryMs && !setupPageInUse())
+          await retrySavedNetwork();
       } else if (hotspotUp || sessionPassword) {
         await stopHotspot(true);
       }

@@ -154,11 +154,13 @@ export function createPortalMiddleware(service: SetupService): express.Router {
   });
 
   // Never let Express log a body-parse error (it may quote the typed password).
-  router.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (!err) return next();
-    console.error('[portal] rejected a malformed request body');
-    res.status(400).json({ error: 'Invalid request' });
-  });
+  router.use(
+    (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (!err) return next();
+      console.error('[portal] rejected a malformed request body');
+      res.status(400).json({ error: 'Invalid request' });
+    },
+  );
 
   return router;
 }

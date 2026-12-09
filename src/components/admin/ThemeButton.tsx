@@ -1,13 +1,13 @@
-import { IconButton, useColorMode, type ColorMode } from '@var-ui/react'
+import { IconButton, useColorMode, type ColorMode } from '@var-ui/react';
 
-const NEXT: Record<ColorMode, ColorMode> = { system: 'light', light: 'dark', dark: 'system' }
-const LABEL: Record<ColorMode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
-const ICON = { system: 'colorModeSystem', light: 'colorModeLight', dark: 'colorModeDark' } as const
+const NEXT: Record<ColorMode, ColorMode> = { system: 'light', light: 'dark', dark: 'system' };
+const LABEL: Record<ColorMode, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+const ICON = { system: 'colorModeSystem', light: 'colorModeLight', dark: 'colorModeDark' } as const;
 
 /** Header button for this page's colour scheme (the frame isn't affected). Each press moves on one. */
 export function ThemeButton() {
-  const { colorMode, setColorMode, colorModeReady } = useColorMode()
-  const next = NEXT[colorMode]
+  const { colorMode, setColorMode, colorModeReady } = useColorMode();
+  const next = NEXT[colorMode];
   return (
     <IconButton
       size="md"
@@ -18,5 +18,5 @@ export function ThemeButton() {
       disabled={!colorModeReady}
       onClick={() => setColorMode(next)}
     />
-  )
+  );
 }

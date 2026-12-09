@@ -48,7 +48,14 @@ function splitTerse(line: string): string[] {
 export function createWifiManager(run: Run): WifiManager {
   return {
     async scan() {
-      const { stdout } = await run('nmcli', ['-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list']);
+      const { stdout } = await run('nmcli', [
+        '-t',
+        '-f',
+        'SSID,SIGNAL,SECURITY',
+        'dev',
+        'wifi',
+        'list',
+      ]);
       const best = new Map<string, WifiNetwork>();
       for (const line of stdout.split('\n')) {
         if (!line) continue;
@@ -74,7 +81,7 @@ export function createWifiManager(run: Run): WifiManager {
         throw new Error(
           password !== null
             ? 'Could not connect — check the password'
-            : 'Could not connect to the network'
+            : 'Could not connect to the network',
         );
       }
     },
@@ -98,10 +105,19 @@ export function createWifiManager(run: Run): WifiManager {
 
     async isConnected() {
       try {
-        const { stdout } = await run('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device']);
+        const { stdout } = await run('nmcli', [
+          '-t',
+          '-f',
+          'DEVICE,TYPE,STATE,CONNECTION',
+          'device',
+        ]);
         return stdout.split('\n').some((line) => {
           const [, type, state, connection] = splitTerse(line);
-          return (type === 'wifi' || type === 'ethernet') && state === 'connected' && connection !== HOTSPOT_CONNECTION;
+          return (
+            (type === 'wifi' || type === 'ethernet') &&
+            state === 'connected' &&
+            connection !== HOTSPOT_CONNECTION
+          );
         });
       } catch {
         return false;

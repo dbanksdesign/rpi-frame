@@ -1,28 +1,28 @@
-import { useEffect, useState } from 'react'
-import { Banner, Button, Spinner } from '@var-ui/react'
-import { useWebSocket } from '../../context/WebSocketContext'
-import { connection } from './admin.styles'
+import { useEffect, useState } from 'react';
+import { Banner, Button, Spinner } from '@var-ui/react';
+import { useWebSocket } from '../../context/WebSocketContext';
+import { connection } from './admin.styles';
 
-const GIVE_UP_MS = 15_000
+const GIVE_UP_MS = 15_000;
 
 /** Slim, non-blocking notice while the live connection is down. The page keeps its last state. */
 export function ConnectionBanner() {
-  const { status, hasData, disconnectedSince, reconnect } = useWebSocket()
-  const [now, setNow] = useState(() => Date.now())
-  const [mountedAt] = useState(() => Date.now())
-  const down = status !== 'open'
+  const { status, hasData, disconnectedSince, reconnect } = useWebSocket();
+  const [now, setNow] = useState(() => Date.now());
+  const [mountedAt] = useState(() => Date.now());
+  const down = status !== 'open';
 
   useEffect(() => {
-    if (!down) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [down])
+    if (!down) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [down]);
 
-  if (!down) return null
-  const since = disconnectedSince ?? mountedAt
-  const stuck = now - since > GIVE_UP_MS
+  if (!down) return null;
+  const since = disconnectedSince ?? mountedAt;
+  const stuck = now - since > GIVE_UP_MS;
 
-  if (!stuck && !hasData) return null // first load: the skeleton grid says enough
+  if (!stuck && !hasData) return null; // first load: the skeleton grid says enough
 
   return (
     <div className={connection.banner}>
@@ -45,5 +45,5 @@ export function ConnectionBanner() {
         </Banner>
       )}
     </div>
-  )
+  );
 }

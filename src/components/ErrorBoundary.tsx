@@ -1,34 +1,34 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { errorFallback as s } from './frame.styles'
+import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { errorFallback as s } from './frame.styles';
 
 interface Props {
-  children: ReactNode
-  fallback?: ReactNode
+  children: ReactNode;
+  fallback?: ReactNode;
 }
 
 interface State {
-  hasError: boolean
-  error: Error | null
+  hasError: boolean;
+  error: Error | null;
 }
 
 class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
-    super(props)
-    this.state = { hasError: false, error: null }
+    super(props);
+    this.state = { hasError: false, error: null };
   }
 
   static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error }
+    return { hasError: true, error };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo)
+    console.error('ErrorBoundary caught an error:', error, errorInfo);
   }
 
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) {
-        return this.props.fallback
+        return this.props.fallback;
       }
 
       return (
@@ -37,12 +37,11 @@ class ErrorBoundary extends Component<Props, State> {
           <p className={s.message}>{this.state.error?.message || 'An unexpected error occurred'}</p>
           <p className={s.hint}>The slideshow will attempt to recover automatically</p>
         </div>
-      )
+      );
     }
 
-    return this.props.children
+    return this.props.children;
   }
 }
 
-export default ErrorBoundary
-
+export default ErrorBoundary;

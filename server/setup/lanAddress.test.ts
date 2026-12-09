@@ -3,7 +3,15 @@ import type { NetworkInterfaceInfo } from 'os';
 import { pickLanAddress } from './lanAddress';
 
 function iface(address: string, over: Partial<NetworkInterfaceInfo> = {}): NetworkInterfaceInfo {
-  return { address, netmask: '255.255.255.0', family: 'IPv4', mac: '00:00:00:00:00:00', internal: false, cidr: `${address}/24`, ...over } as NetworkInterfaceInfo;
+  return {
+    address,
+    netmask: '255.255.255.0',
+    family: 'IPv4',
+    mac: '00:00:00:00:00:00',
+    internal: false,
+    cidr: `${address}/24`,
+    ...over,
+  } as NetworkInterfaceInfo;
 }
 
 describe('pickLanAddress', () => {
@@ -28,13 +36,17 @@ describe('pickLanAddress', () => {
   });
 
   it('skips a caller-supplied hotspot ip', () => {
-    expect(pickLanAddress({ wlan0: [iface('10.5.5.1')] }, { hotspotIp: '10.5.5.1' })).toBeUndefined();
+    expect(
+      pickLanAddress({ wlan0: [iface('10.5.5.1')] }, { hotspotIp: '10.5.5.1' }),
+    ).toBeUndefined();
   });
 
   it('prefers wlan/eth/end/enp interfaces over others', () => {
     const ifs = { foo0: [iface('192.168.1.50')], wlan0: [iface('192.168.1.20')] };
     expect(pickLanAddress(ifs)).toBe('192.168.1.20');
-    expect(pickLanAddress({ foo0: [iface('192.168.1.50')], enp3s0: [iface('192.168.1.7')] })).toBe('192.168.1.7');
+    expect(pickLanAddress({ foo0: [iface('192.168.1.50')], enp3s0: [iface('192.168.1.7')] })).toBe(
+      '192.168.1.7',
+    );
   });
 
   it('falls back to another interface when no preferred one qualifies', () => {

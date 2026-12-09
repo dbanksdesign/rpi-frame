@@ -8,7 +8,15 @@ import { createPortalMiddleware } from './portal';
 import type { WifiManager } from './nmcli';
 import type { TailscaleClient } from './tailscale';
 
-function setup(opts: { grace?: number; savedGrace?: number; noSavedGrace?: number; retryEveryMs?: number; retryWaitMs?: number } = {}) {
+function setup(
+  opts: {
+    grace?: number;
+    savedGrace?: number;
+    noSavedGrace?: number;
+    retryEveryMs?: number;
+    retryWaitMs?: number;
+  } = {},
+) {
   let t = 1_000_000;
   const f = {
     wifiUp: false,
@@ -29,7 +37,9 @@ function setup(opts: { grace?: number; savedGrace?: number; noSavedGrace?: numbe
     hasSavedNetwork: vi.fn(async () => f.saved),
   } satisfies WifiManager;
   const tailscale = {
-    status: vi.fn(async () => (f.tsLoggedIn ? { loggedIn: true, tailnetIp: '100.1.2.3' } : { loggedIn: false })),
+    status: vi.fn(async () =>
+      f.tsLoggedIn ? { loggedIn: true, tailnetIp: '100.1.2.3' } : { loggedIn: false },
+    ),
     startLogin: vi.fn(async () => 'https://login.tailscale.com/a/abc'),
   } satisfies TailscaleClient;
   const lanFixture = { ip: '192.168.1.20' as string | undefined };
@@ -156,7 +166,9 @@ describe('setupService', () => {
     await s.tick();
     expect(s.service.isHotspotUp()).toBe(true);
     // With the hotspot up a live scan only sees the hotspot: it must not be used.
-    s.wifi.scan.mockResolvedValue([{ ssid: 'SlateFrame-Setup', signal: 99, secured: true }] as never);
+    s.wifi.scan.mockResolvedValue([
+      { ssid: 'SlateFrame-Setup', signal: 99, secured: true },
+    ] as never);
     const scansBefore = s.wifi.scan.mock.calls.length;
     expect(await s.service.scanNetworks()).toEqual([
       { ssid: 'Home', signal: 80, secured: true },
@@ -172,7 +184,9 @@ describe('setupService', () => {
     s.service.start();
     await s.tick();
     // A failed join restarts the hotspot; the radio has not seen anything yet.
-    s.wifi.scan.mockResolvedValue([{ ssid: 'SlateFrame-Setup', signal: 99, secured: true }] as never);
+    s.wifi.scan.mockResolvedValue([
+      { ssid: 'SlateFrame-Setup', signal: 99, secured: true },
+    ] as never);
     s.f.connectError = new Error('Could not connect — check the password');
     await s.service.submitWifi('Home', 'wrong', false);
     expect(s.service.isHotspotUp()).toBe(true);
@@ -283,10 +297,19 @@ describe('setupService', () => {
     await s.tick(5000);
     expect(s.service.getState().phase).toBe('READY');
     expect(s.tailscale.startLogin).not.toHaveBeenCalled();
-    expect(s.service.getState().addresses).toEqual({ mdns: 'slateframe.local', lan: '192.168.1.20', adminPort: 80 });
+    expect(s.service.getState().addresses).toEqual({
+      mdns: 'slateframe.local',
+      lan: '192.168.1.20',
+      adminPort: 80,
+    });
     s.f.tsLoggedIn = true; // connected later from the admin page
     await s.tick();
-    expect(s.service.getState().addresses).toEqual({ mdns: 'slateframe.local', tailnet: '100.1.2.3', lan: '192.168.1.20', adminPort: 80 });
+    expect(s.service.getState().addresses).toEqual({
+      mdns: 'slateframe.local',
+      tailnet: '100.1.2.3',
+      lan: '192.168.1.20',
+      adminPort: 80,
+    });
     s.service.stop();
   });
 
@@ -335,7 +358,8 @@ describe('setupService', () => {
   });
 
   it('logs one line with adapter name and message per failure', async () => {
-    const lineFor = (name: string) => errSpy.mock.calls.map((c) => String(c[0])).filter((l) => l.includes(name));
+    const lineFor = (name: string) =>
+      errSpy.mock.calls.map((c) => String(c[0])).filter((l) => l.includes(name));
 
     const a = setup();
     a.wifi.isConnected.mockRejectedValueOnce(new Error('isc boom'));
@@ -379,7 +403,13 @@ describe('setupService', () => {
       throw new Error('net boom');
     });
     const svc = createSetupService({
-      wifi: g.wifi, tailscale: g.tailscale, now: () => 0, hasPhotos: () => false, hasInternet: hi, pollMs: 1000, startupGraceMs: 0,
+      wifi: g.wifi,
+      tailscale: g.tailscale,
+      now: () => 0,
+      hasPhotos: () => false,
+      hasInternet: hi,
+      pollMs: 1000,
+      startupGraceMs: 0,
     });
     svc.start();
     await vi.advanceTimersByTimeAsync(0);
@@ -502,7 +532,9 @@ describe('setupService', () => {
       expect(during.step).toBe('retrying');
       expect(during.seconds).toBeGreaterThan(30);
       expect(during.seconds).toBeLessThanOrEqual(45);
-      expect(logSpy.mock.calls.filter((c) => String(c[0]).includes('[setup] retrying the saved WiFi'))).toHaveLength(1);
+      expect(
+        logSpy.mock.calls.filter((c) => String(c[0]).includes('[setup] retrying the saved WiFi')),
+      ).toHaveLength(1);
       s.f.wifiUp = true; // the router is back: NetworkManager autoconnects
       await s.tick();
       // Bugbot #4 (low): never a "starting the setup network" flash after a retry that worked.
@@ -547,7 +579,9 @@ describe('setupService', () => {
       s.service.start();
       await s.tick();
       let release!: () => void;
-      s.wifi.connect.mockImplementationOnce(() => new Promise<void>((_r, rej) => (release = () => rej(new Error('bad')))));
+      s.wifi.connect.mockImplementationOnce(
+        () => new Promise<void>((_r, rej) => (release = () => rej(new Error('bad')))),
+      );
       const p = s.service.submitWifi('Home', 'pw', false);
       await vi.advanceTimersByTimeAsync(0);
       expect(s.wifi.stopHotspot).toHaveBeenCalledTimes(1); // the submit's own stop
@@ -599,11 +633,19 @@ describe('setupService', () => {
      * GET with an explicit Host header (fetch cannot set one). null sends an HTTP/1.0
      * request with no Host header at all (Node answers 400 to HTTP/1.1 without one).
      */
-    function getWithHost(base: string, path: string, host: string | null): Promise<{ status: number; body: string }> {
+    function getWithHost(
+      base: string,
+      path: string,
+      host: string | null,
+    ): Promise<{ status: number; body: string }> {
       const u = new URL(base);
       return new Promise((resolve, reject) => {
         const sock = net.connect(Number(u.port), u.hostname, () => {
-          sock.write(host === null ? `GET ${path} HTTP/1.0\r\n\r\n` : `GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+          sock.write(
+            host === null
+              ? `GET ${path} HTTP/1.0\r\n\r\n`
+              : `GET ${path} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`,
+          );
         });
         let raw = '';
         sock.setEncoding('utf8');
@@ -619,8 +661,10 @@ describe('setupService', () => {
       'GET / (Host 10.42.0.1)': (b) => getWithHost(b, '/', '10.42.0.1'),
       'GET / (Host 10.42.0.1:80)': (b) => getWithHost(b, '/', '10.42.0.1:80'),
       'GET /networks': (b) => fetch(b + '/networks'),
-      'POST /wifi (invalid)': (b) => fetch(b + '/wifi', { method: 'POST', headers: json, body: JSON.stringify({ ssid: '' }) }),
-      'POST /wifi (malformed)': (b) => fetch(b + '/wifi', { method: 'POST', headers: json, body: '{"ssid":' }),
+      'POST /wifi (invalid)': (b) =>
+        fetch(b + '/wifi', { method: 'POST', headers: json, body: JSON.stringify({ ssid: '' }) }),
+      'POST /wifi (malformed)': (b) =>
+        fetch(b + '/wifi', { method: 'POST', headers: json, body: '{"ssid":' }),
     };
 
     for (const [name, send] of Object.entries(requests)) {
@@ -671,10 +715,19 @@ describe('setupService', () => {
       const base = await portal(s.service);
       s.service.start();
       await s.tick();
-      const probes = ['/generate_204', '/gen_204', '/hotspot-detect.html', '/library/test/success.html', '/connecttest.txt', '/ncsi.txt', '/whatever'];
+      const probes = [
+        '/generate_204',
+        '/gen_204',
+        '/hotspot-detect.html',
+        '/library/test/success.html',
+        '/connecttest.txt',
+        '/ncsi.txt',
+        '/whatever',
+      ];
       for (let i = 0; i < 9; i++) {
         await s.advance(30_000);
-        for (const p of probes) expect((await fetch(base + p, { redirect: 'manual' })).status).toBe(302);
+        for (const p of probes)
+          expect((await fetch(base + p, { redirect: 'manual' })).status).toBe(302);
       }
       expect(s.wifi.stopHotspot).not.toHaveBeenCalled(); // 4:31: probes went through the live portal
       await s.advance(31_000);
@@ -682,7 +735,7 @@ describe('setupService', () => {
       s.service.stop();
     });
 
-    it('activity from an earlier hotspot session does not postpone the next session\'s first retry', async () => {
+    it("activity from an earlier hotspot session does not postpone the next session's first retry", async () => {
       const s = setup({ savedGrace: 0 });
       s.f.saved = true;
       const base = await portal(s.service);
@@ -735,7 +788,11 @@ describe('setupService', () => {
 
   it('reports the current LAN address and admin port, recomputed on every getState', () => {
     const s = setup();
-    expect(s.service.getState().addresses).toEqual({ mdns: 'slateframe.local', lan: '192.168.1.20', adminPort: 80 });
+    expect(s.service.getState().addresses).toEqual({
+      mdns: 'slateframe.local',
+      lan: '192.168.1.20',
+      adminPort: 80,
+    });
     s.lanFixture.ip = '192.168.1.99';
     s.adminPort.value = 3000;
     expect(s.service.getState().addresses).toMatchObject({ lan: '192.168.1.99', adminPort: 3000 });

@@ -1,14 +1,14 @@
-import { keyframes } from 'typestyles'
-import { style, t } from '../theme/typestyles'
+import { keyframes } from 'typestyles';
+import { style, t } from '../theme/typestyles';
 
 // Styles for what the frame's own screen shows: slideshow, setup screens, error fallback, display blanket.
 // These keep their original look on purpose (fixed px sizes for a 1080p screen viewed from a
 // sofa, fixed dark colours that don't follow the phone's colour mode).
 
-const tvText = '#f1f3f5'
-const tvDimmed = '#909296'
+const tvText = '#f1f3f5';
+const tvDimmed = '#909296';
 
-const spin = keyframes.create('frame-setup-spin', { to: { transform: 'rotate(360deg)' } })
+const spin = keyframes.create('frame-setup-spin', { to: { transform: 'rotate(360deg)' } });
 
 export const slideshow = {
   container: style('slideshow', {
@@ -67,7 +67,7 @@ export const slideshow = {
     marginTop: '1rem',
     color: '#666',
   }),
-}
+};
 
 export const displayBlanket = style('display-blanket', {
   position: 'fixed',
@@ -75,7 +75,7 @@ export const displayBlanket = style('display-blanket', {
   backgroundColor: '#000',
   zIndex: 9999,
   cursor: 'none',
-})
+});
 
 export const offlineBanner = style('offline-banner', {
   position: 'fixed',
@@ -88,7 +88,7 @@ export const offlineBanner = style('offline-banner', {
   borderRadius: '6px',
   pointerEvents: 'none',
   zIndex: 1000,
-})
+});
 
 /**
  * "Back to manage" control over the slideshow. It only appears after a tap or mouse move, so
@@ -103,7 +103,7 @@ export const slideshowExit = style('slideshow-exit', {
   transition: `opacity ${t.duration.slow} ease`,
   // Stays tappable while faded so the first tap on it works.
   '&[data-hidden]': { opacity: 0 },
-})
+});
 
 export const setup = {
   root: style('setup', {
@@ -199,7 +199,7 @@ export const setup = {
     borderRadius: '12px',
     lineHeight: 0,
   }),
-}
+};
 
 export const errorFallback = {
   root: style('error-fallback', {
@@ -213,7 +213,12 @@ export const errorFallback = {
     background: '#000',
     lineHeight: 1.55,
   }),
-  title: style('error-fallback-title', { margin: 0, fontSize: '20px', fontWeight: 500, color: '#fff' }),
+  title: style('error-fallback-title', {
+    margin: 0,
+    fontSize: '20px',
+    fontWeight: 500,
+    color: '#fff',
+  }),
   message: style('error-fallback-message', {
     margin: 0,
     fontSize: '14px',
@@ -222,4 +227,4 @@ export const errorFallback = {
     textAlign: 'center',
   }),
   hint: style('error-fallback-hint', { margin: 0, fontSize: '12px', color: tvDimmed }),
-}
+};

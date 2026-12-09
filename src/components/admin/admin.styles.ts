@@ -1,23 +1,23 @@
-import { atDarkMode } from '@var-ui/core'
-import { keyframes } from 'typestyles'
-import { media, style, t, TAB_BAR_HEIGHT } from '../../theme/typestyles'
+import { atDarkMode } from '@var-ui/core';
+import { keyframes } from 'typestyles';
+import { media, style, t, TAB_BAR_HEIGHT } from '../../theme/typestyles';
 
-const safeLeft = 'env(safe-area-inset-left, 0px)'
-const safeRight = 'env(safe-area-inset-right, 0px)'
-const safeTop = 'env(safe-area-inset-top, 0px)'
-const safeBottom = 'env(safe-area-inset-bottom, 0px)'
-const gutter = (side: string) => `max(${t.space.md}, ${side})`
+const safeLeft = 'env(safe-area-inset-left, 0px)';
+const safeRight = 'env(safe-area-inset-right, 0px)';
+const safeTop = 'env(safe-area-inset-top, 0px)';
+const safeBottom = 'env(safe-area-inset-bottom, 0px)';
+const gutter = (side: string) => `max(${t.space.md}, ${side})`;
 
-const maxWidth = '80rem'
+const maxWidth = '80rem';
 
-export const fullWidth = style('full-width', { width: '100%' })
+export const fullWidth = style('full-width', { width: '100%' });
 
 /** Content of a Select option (via `renderOption`): a 44px row on touch screens. */
 export const optionRow = style('option-row', {
   display: 'flex',
   alignItems: 'center',
   [media.touch]: { minHeight: `calc(2.75rem - 2 * ${t.space.xs})` },
-})
+});
 
 /**
  * Passed to ToastProvider's `className` (it lands on the toast region). Var UI 0.14 has no size
@@ -25,9 +25,14 @@ export const optionRow = style('option-row', {
  */
 export const toastRegion = style('toast-region', {
   [media.touch]: {
-    '& button': { minWidth: '2.75rem', minHeight: '2.75rem', alignItems: 'center', justifyContent: 'center' },
+    '& button': {
+      minWidth: '2.75rem',
+      minHeight: '2.75rem',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
   },
-})
+});
 
 /**
  * Grows a Switch's label to a 44px-tall tap target. The label inherits colour, and Card bodies
@@ -37,7 +42,7 @@ export const switchTarget = style('switch-target', {
   minHeight: '2.75rem',
   alignItems: 'center',
   color: t.color.text.primary,
-})
+});
 
 /** A settings row: label and hint on the left, the switch on the right; the whole row toggles. */
 export const switchRow = style('switch-row', {
@@ -53,9 +58,13 @@ export const switchRow = style('switch-row', {
   '&:not([data-selected]):not([data-disabled]) .var-ui-switch__thumb': {
     backgroundColor: t.color.text.secondary,
   },
-})
+});
 
-export const switchText = style('switch-text', { display: 'flex', flexDirection: 'column', minWidth: 0 })
+export const switchText = style('switch-text', {
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+});
 
 /**
  * Text-only action (Watch on this device, Check again): accent colour at body size, its label
@@ -71,7 +80,7 @@ export const textAction = style('text-action', {
   // Last thing in a card: let the card's own padding be the space below the label.
   '&:last-child': { marginBlockEnd: `calc((1.5rem - 2.75rem) / 2)` },
   '&[data-end]': { marginInlineEnd: `calc(-1 * ${t.space.xs})` },
-})
+});
 
 // ── App header ────────────────────────────────────────────────────────────────
 
@@ -158,9 +167,12 @@ export const header = {
       borderRadius: '2px 2px 0 0',
       backgroundColor: t.color.tone.accent.foreground,
     },
-    '&:focus-visible': { outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`, outlineOffset: '-6px' },
+    '&:focus-visible': {
+      outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`,
+      outlineOffset: '-6px',
+    },
   }),
-}
+};
 
 // ── Page layout ───────────────────────────────────────────────────────────────
 
@@ -245,7 +257,7 @@ export const page = {
   compactOnly: style('compact-only', { [media.wide]: { display: 'none' } }),
   loading: style('page-loading', { display: 'grid', placeItems: 'center', minHeight: '50dvh' }),
   stack: style('stack', { display: 'flex', flexDirection: 'column', gap: t.space.md }),
-}
+};
 
 export const connection = {
   // Pinned under the header (the top of the screen on phones) on a full-bleed strip of page
@@ -260,7 +272,7 @@ export const connection = {
     paddingBlock: t.space.xs,
     backgroundColor: t.color.background.app,
   }),
-}
+};
 
 // ── Display preview ───────────────────────────────────────────────────────────
 
@@ -277,7 +289,13 @@ export const preview = {
     border: `${t.borderWidth.default} solid ${t.color.border.default}`,
     display: 'grid',
     placeItems: 'center',
-    '&[data-shape="portrait"]': { aspectRatio: '9 / 16', width: 'auto', height: 'min(70dvh, 40rem)', maxWidth: '100%', marginInline: 'auto' },
+    '&[data-shape="portrait"]': {
+      aspectRatio: '9 / 16',
+      width: 'auto',
+      height: 'min(70dvh, 40rem)',
+      maxWidth: '100%',
+      marginInline: 'auto',
+    },
     '&[data-off] > [data-picture]': { filter: 'grayscale(1) brightness(0.35)' },
   }),
   picture: style('preview-picture', { position: 'absolute', inset: 0 }),
@@ -319,7 +337,7 @@ export const preview = {
     color: '#fff',
     '& *': { color: 'inherit' },
   }),
-}
+};
 
 // ── Phone tab bar + floating upload button ────────────────────────────────────
 
@@ -335,14 +353,14 @@ export const tabBar = style('tab-bar', {
   backgroundColor: t.color.background.surface,
   borderTop: `${t.borderWidth.default} solid ${t.color.border.subtle}`,
   [media.wide]: { display: 'none' },
-})
+});
 
 /** The tab row inside the bar; kept narrow on tablets so tabs don't drift apart. */
 export const tabList = style('tab-list', {
   display: 'flex',
   maxWidth: '40rem',
   margin: '0 auto',
-})
+});
 
 /** One phone tab: icon stacked over its label, like a native tab bar. */
 export const tab = style('tab', {
@@ -380,12 +398,12 @@ export const tab = style('tab', {
     outlineOffset: '-4px',
     borderRadius: t.radius.md,
   },
-})
+});
 
 const fabIn = keyframes.create('frame-fab-in', {
   from: { opacity: 0, transform: 'scale(0.6)' },
   to: { opacity: 1, transform: 'scale(1)' },
-})
+});
 
 export const fab = style('fab', {
   position: 'fixed',
@@ -399,7 +417,7 @@ export const fab = style('fab', {
   animation: `${fabIn} ${t.duration.medium} ease-out`,
   [media.reducedMotion]: { animation: 'none' },
   [media.wide]: { display: 'none' },
-})
+});
 
 // ── What's on the frame ────────────────────────────────────────────────────────
 
@@ -415,11 +433,16 @@ const nowThumb = style('now-thumb', {
   color: t.color.text.secondary,
   '& > img': { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
   '&[data-off] > img': { filter: 'grayscale(1) brightness(0.5)' },
-})
+});
 
 export const nowPlaying = {
   thumb: nowThumb,
-  text: style('now-text', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
+  text: style('now-text', {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+    flex: '1 1 auto',
+  }),
   /** Tappable row at the top of the phone's Photos page. */
   strip: style('now-strip', {
     display: 'flex',
@@ -437,11 +460,14 @@ export const nowPlaying = {
     cursor: 'pointer',
     '&:not(button)': { cursor: 'default' },
     '& > svg, & > [data-icon]': { color: t.color.text.secondary, flexShrink: 0 },
-    '&:focus-visible': { outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`, outlineOffset: '2px' },
+    '&:focus-visible': {
+      outline: `${t.borderWidth.thick} solid ${t.color.border.focus}`,
+      outlineOffset: '2px',
+    },
     [media.wide]: { display: 'none' },
   }),
   /** "Watch on this device": a quiet text button, lined up with the card's text. */
-}
+};
 
 /**
  * Photo filter chips: one scrolling row on phones (no wrapping into a second line), 44px tall
@@ -457,13 +483,18 @@ export const filterRow = style('filter-row', {
   paddingInline: t.space.md,
   scrollPaddingInline: `${t.space.md}`,
   // A soft fade on whichever edge has more chips past it, so a cut-off chip reads as "scroll".
-  '&[data-more-end]': { maskImage: 'linear-gradient(to right, #000 calc(100% - 3rem), transparent)' },
-  '&[data-more-start]': { maskImage: 'linear-gradient(to left, #000 calc(100% - 3rem), transparent)' },
+  '&[data-more-end]': {
+    maskImage: 'linear-gradient(to right, #000 calc(100% - 3rem), transparent)',
+  },
+  '&[data-more-start]': {
+    maskImage: 'linear-gradient(to left, #000 calc(100% - 3rem), transparent)',
+  },
   '&[data-more-start][data-more-end]': {
-    maskImage: 'linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent)',
+    maskImage:
+      'linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent)',
   },
   [media.wide]: { flexWrap: 'wrap', overflowX: 'visible', marginInline: 0, paddingInline: 0 },
-})
+});
 
 export const filterChips = style('filter-chips', {
   display: 'flex',
@@ -485,7 +516,7 @@ export const filterChips = style('filter-chips', {
   },
   [media.thumb]: { '& > *': { minHeight: '2.75rem', paddingInline: t.space.md } },
   [media.wide]: { flexWrap: 'wrap' },
-})
+});
 
 /** "+ New collection" at the end of the chip row: a dashed chip, so it reads as an action. */
 export const newChip = style('new-chip', {
@@ -501,10 +532,12 @@ export const newChip = style('new-chip', {
   [media.thumb]: { minHeight: '2.75rem', paddingInline: t.space.md },
   // Desktop already shows the Collections card's "New collection" right beside the grid.
   [media.wide]: { display: 'none' },
-})
+});
 
 /** Empty states sit in a card (secondary text); their title should read as a title. */
-export const emptyTitle = style('empty-title', { '& > h1, & > h2, & > h3': { color: t.color.text.primary } })
+export const emptyTitle = style('empty-title', {
+  '& > h1, & > h2, & > h3': { color: t.color.text.primary },
+});
 
 // ── Photo grid ────────────────────────────────────────────────────────────────
 
@@ -516,12 +549,15 @@ export const grid = style('photo-grid', {
   gap: t.space.xs,
   gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   '@media (min-width: 23.75rem)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
-  '@media (min-width: 40rem)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: t.space.sm },
+  '@media (min-width: 40rem)': {
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: t.space.sm,
+  },
   [media.tablet]: { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
   // Beside the slideshow column there's less room: four across, five once the window is wide.
   [media.wide]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
   '@media (min-width: 80rem)': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
-})
+});
 
 export const tile = {
   button: style('tile', {
@@ -550,7 +586,9 @@ export const tile = {
     '&[data-current]': {
       boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.success.background}`,
       // Dark mode: the bright accent (as on the active tab), so the ring shows on a dark page.
-      ...atDarkMode({ boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.accent.foreground}` }),
+      ...atDarkMode({
+        boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.accent.foreground}`,
+      }),
     },
     '&[data-new]': {
       boxShadow: `0 0 0 2px ${t.color.background.app}, 0 0 0 5px ${t.color.tone.info.background}`,
@@ -575,7 +613,11 @@ export const tile = {
     gap: t.space.xxs,
     pointerEvents: 'none',
   }),
-  badgeIcon: style('tile-badge-icon', { display: 'inline-flex', alignItems: 'center', gap: t.space.xxs }),
+  badgeIcon: style('tile-badge-icon', {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: t.space.xxs,
+  }),
   /** A file on its way up: same size as a photo, with a progress ring. */
   uploading: style('tile-uploading', {
     display: 'flex',
@@ -620,7 +662,7 @@ export const tile = {
     aspectRatio: '1',
     borderRadius: t.radius.lg,
   }),
-}
+};
 
 // ── Photo sheet ───────────────────────────────────────────────────────────────
 
@@ -629,7 +671,12 @@ export const sheet = {
   popup: style('sheet-popup', {
     '&[data-placement="bottom"]': { height: 'auto', maxHeight: '92dvh' },
   }),
-  heading: style('sheet-heading', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
+  heading: style('sheet-heading', {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+    flex: '1 1 auto',
+  }),
   title: style('sheet-title', {
     minWidth: 0,
     overflow: 'hidden',
@@ -697,7 +744,7 @@ export const sheet = {
     backgroundColor: t.color.background.subtle,
     marginBottom: t.space.sm,
   }),
-}
+};
 
 // ── Upload progress ───────────────────────────────────────────────────────────
 
@@ -749,7 +796,7 @@ export const upload = {
     '&[open] > summary > svg, &[open] > summary > [aria-hidden]': { transform: 'rotate(90deg)' },
     '& > ul': { paddingBottom: t.space.xs },
   }),
-}
+};
 
 /** Selected look for choice grids (frame shape, time per photo): solid accent, like the chips. */
 const solidSelection = {
@@ -759,7 +806,7 @@ const solidSelection = {
     color: t.color.tone.accent.foregroundOnBackground,
     fontWeight: t.fontWeight.semibold,
   },
-}
+};
 
 // ── Screen orientation ────────────────────────────────────────────────────────
 
@@ -792,7 +839,7 @@ export const orientation = {
     transition: `transform ${t.duration.medium} ease`,
     [media.reducedMotion]: { transition: 'none' },
   }),
-}
+};
 
 // ── Settings ──────────────────────────────────────────────────────────────────
 
@@ -815,7 +862,11 @@ export const settings = {
     borderRadius: t.radius.md,
     ...solidSelection,
   }),
-  skeletonField: style('skeleton-field', { display: 'block', width: '100%', height: t.size.control.lg }),
+  skeletonField: style('skeleton-field', {
+    display: 'block',
+    width: '100%',
+    height: t.size.control.lg,
+  }),
   skeletonLine: style('skeleton-line', { display: 'block', width: '70%', height: '1rem' }),
   fieldRow: style('field-row', { display: 'flex', flexDirection: 'column', gap: t.space.xs }),
   /** Custom time: the number and its unit side by side, bottoms lined up. */
@@ -832,9 +883,10 @@ export const settings = {
   amountField: style('amount-field', {
     // The input has a wide intrinsic size; keep it (and its focus ring) inside its own cell.
     '& input': { minWidth: 0, width: '100%', boxSizing: 'border-box' },
-    '&[data-invalid] :focus-visible, &[data-invalid] :focus, &[data-invalid]:focus-within *:focus': {
-      outlineColor: `${t.color.tone.danger.foreground}`,
-    },
+    '&[data-invalid] :focus-visible, &[data-invalid] :focus, &[data-invalid]:focus-within *:focus':
+      {
+        outlineColor: `${t.color.tone.danger.foreground}`,
+      },
   }),
   /** One collection: the whole row opens its actions. */
   collectionRow: style('collection-row', {
@@ -871,8 +923,18 @@ export const settings = {
     color: t.color.text.secondary,
     '& > img': { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
   }),
-  collectionList: style('collection-list', { listStyle: 'none', margin: 0, padding: 0, marginBottom: t.space.sm }),
-  collectionName: style('collection-name', { minWidth: 0, flex: '1 1 auto', display: 'flex', flexDirection: 'column' }),
+  collectionList: style('collection-list', {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+    marginBottom: t.space.sm,
+  }),
+  collectionName: style('collection-name', {
+    minWidth: 0,
+    flex: '1 1 auto',
+    display: 'flex',
+    flexDirection: 'column',
+  }),
   /** Software update: status on the left, a quiet "Check again" on the right. */
   statusRow: style('status-row', {
     display: 'flex',
@@ -882,7 +944,12 @@ export const settings = {
     // Centre the 44px button on the first line of the status.
     '& > a, & > button': { flexShrink: 0, marginBlockStart: `calc((1.5rem - 2.75rem) / 2)` },
   }),
-  statusText: style('status-text', { display: 'flex', flexDirection: 'column', minWidth: 0, flex: '1 1 auto' }),
+  statusText: style('status-text', {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: 0,
+    flex: '1 1 auto',
+  }),
   okIcon: style('ok-icon', {
     display: 'grid',
     placeItems: 'center',
@@ -929,4 +996,4 @@ export const settings = {
     gap: t.space.xs,
   }),
   mono: style('settings-mono', { fontFamily: `${t.fontFamily.mono}`, overflowWrap: 'anywhere' }),
-}
+};

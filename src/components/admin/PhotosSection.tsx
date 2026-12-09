@@ -1,26 +1,57 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Alert, Badge, Button, Card, ChipGroup, EmptyState, FileTrigger, Heading, Icon, IconButton, ProgressCircle, Skeleton, Text, VisuallyHidden } from '@var-ui/react'
-import type { Collection, Image } from '../../context/WebSocketContext'
-import { photosGlyph, plusGlyph } from '../../icons'
-import { emptyTitle, fab, filterChips, filterRow, grid, newChip, page, tile, upload } from './admin.styles'
-import { CollectionForm } from './SlideshowCards'
-import { failureTitle, groupFailures } from './uploadFailures'
-import { pendingUploads, type UploadItem } from './useUploader'
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ChipGroup,
+  EmptyState,
+  FileTrigger,
+  Heading,
+  Icon,
+  IconButton,
+  ProgressCircle,
+  Skeleton,
+  Text,
+  VisuallyHidden,
+} from '@var-ui/react';
+import type { Collection, Image } from '../../context/WebSocketContext';
+import { photosGlyph, plusGlyph } from '../../icons';
+import {
+  emptyTitle,
+  fab,
+  filterChips,
+  filterRow,
+  grid,
+  newChip,
+  page,
+  tile,
+  upload,
+} from './admin.styles';
+import { CollectionForm } from './SlideshowCards';
+import { failureTitle, groupFailures } from './uploadFailures';
+import { pendingUploads, type UploadItem } from './useUploader';
 
 /** Filter value for photos hidden from the slideshow (collection ids are UUIDs, so no clash). */
-export const HIDDEN_FILTER = '__hidden'
+export const HIDDEN_FILTER = '__hidden';
 
-export const ACCEPT = 'image/jpeg,image/png,image/gif,image/webp'
+export const ACCEPT = 'image/jpeg,image/png,image/gif,image/webp';
 
 interface AddPhotosButtonProps {
-  onFiles: (files: File[]) => void
-  busy: boolean
-  className?: string
-  size?: 'md' | 'lg' | 'xl'
-  pill?: boolean
+  onFiles: (files: File[]) => void;
+  busy: boolean;
+  className?: string;
+  size?: 'md' | 'lg' | 'xl';
+  pill?: boolean;
 }
 
-export function AddPhotosButton({ onFiles, busy, className, size = 'md', pill }: AddPhotosButtonProps) {
+export function AddPhotosButton({
+  onFiles,
+  busy,
+  className,
+  size = 'md',
+  pill,
+}: AddPhotosButtonProps) {
   return (
     <FileTrigger accept={ACCEPT} multiple onSelect={onFiles}>
       <Button tone="accent" appearance="solid" size={size} pill={pill} className={className}>
@@ -28,14 +59,14 @@ export function AddPhotosButton({ onFiles, busy, className, size = 'md', pill }:
         {busy ? 'Add more photos' : 'Add photos'}
       </Button>
     </FileTrigger>
-  )
+  );
 }
 
 interface UploadProblemsProps {
-  items: UploadItem[]
-  busy: boolean
-  onRetry: () => void
-  onDismiss: () => void
+  items: UploadItem[];
+  busy: boolean;
+  onRetry: () => void;
+  onDismiss: () => void;
 }
 
 /**
@@ -43,11 +74,11 @@ interface UploadProblemsProps {
  * folded away. Progress itself shows as placeholder tiles in the grid.
  */
 function UploadProblems({ items, busy, onRetry, onDismiss }: UploadProblemsProps) {
-  const failed = items.filter((i) => i.status === 'failed')
-  if (busy || failed.length === 0) return null
-  const done = items.filter((i) => i.status === 'done').length
-  const groups = groupFailures(failed)
-  const retryable = failed.filter((i) => i.retryable).length
+  const failed = items.filter((i) => i.status === 'failed');
+  if (busy || failed.length === 0) return null;
+  const done = items.filter((i) => i.status === 'done').length;
+  const groups = groupFailures(failed);
+  const retryable = failed.filter((i) => i.retryable).length;
   return (
     <Alert tone="danger" role="alert" title={failureTitle(groups, done)}>
       <div className={upload.body}>
@@ -85,22 +116,22 @@ function UploadProblems({ items, busy, onRetry, onDismiss }: UploadProblemsProps
         </div>
       </div>
     </Alert>
-  )
+  );
 }
 
 /** A local preview of a picked file, released when the tile goes away. */
 function useObjectUrl(file: File | null) {
-  const [url, setUrl] = useState<string | null>(null)
+  const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!file) return
-    const next = URL.createObjectURL(file)
-    setUrl(next)
+    if (!file) return;
+    const next = URL.createObjectURL(file);
+    setUrl(next);
     return () => {
-      URL.revokeObjectURL(next)
-      setUrl(null)
-    }
-  }, [file])
-  return url
+      URL.revokeObjectURL(next);
+      setUrl(null);
+    };
+  }, [file]);
+  return url;
 }
 
 /**
@@ -108,87 +139,100 @@ function useObjectUrl(file: File | null) {
  * progress ring. Queued: a still clock, so only one tile looks busy.
  */
 function UploadTile({ item }: { item: UploadItem }) {
-  const sending = item.status === 'uploading'
-  const preview = useObjectUrl(sending ? item.file : null)
-  const percent = Math.round(item.progress * 100)
+  const sending = item.status === 'uploading';
+  const preview = useObjectUrl(sending ? item.file : null);
+  const percent = Math.round(item.progress * 100);
   return (
     <li aria-hidden="true">
       <span className={tile.uploading} data-waiting={!sending || undefined}>
-        {sending && preview && <img src={preview} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />}
-        {sending ? <ProgressCircle size="lg" value={percent} label="" /> : <Icon name="clock" size="lg" />}
+        {sending && preview && (
+          <img src={preview} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />
+        )}
+        {sending ? (
+          <ProgressCircle size="lg" value={percent} label="" />
+        ) : (
+          <Icon name="clock" size="lg" />
+        )}
         <Text as="span" size="sm" tone="secondary">
           {sending ? `${percent}%` : 'Waiting'}
         </Text>
       </span>
     </li>
-  )
+  );
 }
 
 interface PhotosSectionProps {
-  hasData: boolean
-  images: Image[]
-  totalCount: number
+  hasData: boolean;
+  images: Image[];
+  totalCount: number;
   /** Hidden photos in the whole library, whatever the filter. */
-  hiddenTotal: number
-  collections: Collection[]
-  filter: string
-  onFilterChange: (value: string) => void
-  currentImageId: string | null
-  newIds: ReadonlySet<string>
-  pendingIds: ReadonlySet<string>
-  onOpen: (image: Image) => void
+  hiddenTotal: number;
+  collections: Collection[];
+  filter: string;
+  onFilterChange: (value: string) => void;
+  currentImageId: string | null;
+  newIds: ReadonlySet<string>;
+  pendingIds: ReadonlySet<string>;
+  onOpen: (image: Image) => void;
   /** Phone-only glance at what the frame is showing. */
-  nowPlaying?: ReactNode
-  uploads: { items: UploadItem[]; busy: boolean; start: (files: File[]) => void; retryFailed: () => void; clear: () => void }
+  nowPlaying?: ReactNode;
+  uploads: {
+    items: UploadItem[];
+    busy: boolean;
+    start: (files: File[]) => void;
+    retryFailed: () => void;
+    clear: () => void;
+  };
 }
 
 /** Whether a horizontal scroller has more content past its start or end edge (for fade cues). */
 function useScrollEdges(el: HTMLElement | null) {
-  const [edges, setEdges] = useState({ start: false, end: false })
+  const [edges, setEdges] = useState({ start: false, end: false });
   useEffect(() => {
-    if (!el) return
+    if (!el) return;
     const check = () => {
       // Wide screens wrap the row instead of scrolling it: nothing is past an edge to fade.
-      const max = getComputedStyle(el).overflowX === 'visible' ? 0 : el.scrollWidth - el.clientWidth
-      const next = { start: el.scrollLeft > 1, end: max - el.scrollLeft > 1 }
-      setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
-    }
-    check()
-    el.addEventListener('scroll', check, { passive: true })
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
+      const max =
+        getComputedStyle(el).overflowX === 'visible' ? 0 : el.scrollWidth - el.clientWidth;
+      const next = { start: el.scrollLeft > 1, end: max - el.scrollLeft > 1 };
+      setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+    };
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
     // Chips come and go as collections change without the row itself resizing.
-    const mutations = new MutationObserver(check)
-    mutations.observe(el, { childList: true, subtree: true, characterData: true })
+    const mutations = new MutationObserver(check);
+    mutations.observe(el, { childList: true, subtree: true, characterData: true });
     return () => {
-      el.removeEventListener('scroll', check)
-      observer.disconnect()
-      mutations.disconnect()
-    }
-  }, [el])
-  return edges
+      el.removeEventListener('scroll', check);
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  }, [el]);
+  return edges;
 }
 
 /** Whether `el` is on screen; false when there's no element (so the floating button shows). */
 function useInView(el: HTMLElement | null) {
-  const [inView, setInView] = useState(false)
+  const [inView, setInView] = useState(false);
   useEffect(() => {
     if (!el) {
-      setInView(false)
-      return
+      setInView(false);
+      return;
     }
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [el])
-  return inView
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return inView;
 }
 
 function tileLabel(image: Image, current: boolean) {
-  const parts = [image.originalName]
-  if (current) parts.push('on the frame now')
-  if (!image.active) parts.push('hidden from the slideshow')
-  return parts.join(', ')
+  const parts = [image.originalName];
+  if (current) parts.push('on the frame now');
+  if (!image.active) parts.push('hidden from the slideshow');
+  return parts.join(', ');
 }
 
 export function PhotosSection({
@@ -206,19 +250,19 @@ export function PhotosSection({
   nowPlaying,
   uploads,
 }: PhotosSectionProps) {
-  const [addTile, setAddTile] = useState<HTMLElement | null>(null)
-  const addTileInView = useInView(addTile)
-  const filterName = collections.find((c) => c.id === filter)?.name
-  const hiddenCount = images.filter((i) => !i.active).length
-  const showChips = totalCount > 0
-  const [creating, setCreating] = useState(false)
-  const pending = pendingUploads(uploads.items)
-  const sendingNow = uploads.items.filter((i) => !i.skipped && i.status !== 'failed')
-  const sentCount = sendingNow.filter((i) => i.status === 'done').length
-  const [chipRow, setChipRow] = useState<HTMLElement | null>(null)
-  const chipOverflow = useScrollEdges(chipRow)
+  const [addTile, setAddTile] = useState<HTMLElement | null>(null);
+  const addTileInView = useInView(addTile);
+  const filterName = collections.find((c) => c.id === filter)?.name;
+  const hiddenCount = images.filter((i) => !i.active).length;
+  const showChips = totalCount > 0;
+  const [creating, setCreating] = useState(false);
+  const pending = pendingUploads(uploads.items);
+  const sendingNow = uploads.items.filter((i) => !i.skipped && i.status !== 'failed');
+  const sentCount = sendingNow.filter((i) => i.status === 'done').length;
+  const [chipRow, setChipRow] = useState<HTMLElement | null>(null);
+  const chipOverflow = useScrollEdges(chipRow);
 
-  let body
+  let body;
   if (!hasData) {
     body = (
       <ul className={grid} aria-busy="true" aria-label="Loading photos">
@@ -228,7 +272,7 @@ export function PhotosSection({
           </li>
         ))}
       </ul>
-    )
+    );
   } else if (totalCount === 0 && pending.length === 0) {
     body = (
       <Card>
@@ -240,14 +284,18 @@ export function PhotosSection({
           action={<AddPhotosButton onFiles={uploads.start} busy={uploads.busy} size="lg" />}
         />
       </Card>
-    )
+    );
   } else if (images.length === 0 && pending.length === 0) {
     body = (
       <Card>
         <EmptyState
           icon={<Icon size="lg">{photosGlyph}</Icon>}
           className={emptyTitle}
-          title={filter === HIDDEN_FILTER ? 'No hidden photos' : `No photos in “${filterName ?? 'this collection'}” yet`}
+          title={
+            filter === HIDDEN_FILTER
+              ? 'No hidden photos'
+              : `No photos in “${filterName ?? 'this collection'}” yet`
+          }
           description={
             filter === HIDDEN_FILTER
               ? 'Every photo is in the slideshow.'
@@ -260,7 +308,7 @@ export function PhotosSection({
           }
         />
       </Card>
-    )
+    );
   } else {
     body = (
       <ul className={grid} aria-label="Photos">
@@ -276,7 +324,7 @@ export function PhotosSection({
           <UploadTile key={item.key} item={item} />
         ))}
         {images.map((image) => {
-          const current = image.id === currentImageId
+          const current = image.id === currentImageId;
           return (
             <li key={image.id}>
               <button
@@ -299,10 +347,10 @@ export function PhotosSection({
                   decoding="async"
                   onError={(e) => {
                     // Older servers have no thumbnail route: fall back to the full photo once.
-                    const img = e.currentTarget
+                    const img = e.currentTarget;
                     if (!img.dataset.fallback) {
-                      img.dataset.fallback = '1'
-                      img.src = image.path
+                      img.dataset.fallback = '1';
+                      img.src = image.path;
                     }
                   }}
                 />
@@ -324,13 +372,12 @@ export function PhotosSection({
                     </Badge>
                   )}
                 </span>
-
               </button>
             </li>
-          )
+          );
         })}
       </ul>
-    )
+    );
   }
 
   const summary = !hasData
@@ -338,14 +385,14 @@ export function PhotosSection({
     : totalCount === 0
       ? '' // the empty state below says it
       : filter
-      ? // Filtered: "0 of 12 · Garden", so an empty filter doesn't look like an empty library.
-        `${images.length} of ${totalCount} · ${filter === HIDDEN_FILTER ? 'Hidden' : (filterName ?? 'Collection')}`
-      : [
-          `${images.length} ${images.length === 1 ? 'photo' : 'photos'}`,
-          hiddenCount > 0 ? `${hiddenCount} hidden` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
+        ? // Filtered: "0 of 12 · Garden", so an empty filter doesn't look like an empty library.
+          `${images.length} of ${totalCount} · ${filter === HIDDEN_FILTER ? 'Hidden' : (filterName ?? 'Collection')}`
+        : [
+            `${images.length} ${images.length === 1 ? 'photo' : 'photos'}`,
+            hiddenCount > 0 ? `${hiddenCount} hidden` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
 
   return (
     <>
@@ -379,10 +426,17 @@ export function PhotosSection({
             options={[
               { value: '', label: 'All' },
               ...collections.map((c) => ({ value: c.id, label: c.name })),
-              ...(hiddenTotal > 0 || filter === HIDDEN_FILTER ? [{ value: HIDDEN_FILTER, label: `Hidden (${hiddenTotal})` }] : []),
+              ...(hiddenTotal > 0 || filter === HIDDEN_FILTER
+                ? [{ value: HIDDEN_FILTER, label: `Hidden (${hiddenTotal})` }]
+                : []),
             ]}
           />
-          <Button size="sm" appearance="ghost" className={newChip} onClick={() => setCreating(true)}>
+          <Button
+            size="sm"
+            appearance="ghost"
+            className={newChip}
+            onClick={() => setCreating(true)}
+          >
             <Icon>{plusGlyph}</Icon>
             New collection
           </Button>
@@ -392,9 +446,16 @@ export function PhotosSection({
 
       {/* Screen readers hear upload progress here; sighted people see it on the placeholder tiles. */}
       <VisuallyHidden role="status">
-        {uploads.busy ? `Uploading photo ${Math.min(sentCount + 1, sendingNow.length)} of ${sendingNow.length}` : ''}
+        {uploads.busy
+          ? `Uploading photo ${Math.min(sentCount + 1, sendingNow.length)} of ${sendingNow.length}`
+          : ''}
       </VisuallyHidden>
-      <UploadProblems items={uploads.items} busy={uploads.busy} onRetry={uploads.retryFailed} onDismiss={uploads.clear} />
+      <UploadProblems
+        items={uploads.items}
+        busy={uploads.busy}
+        onRetry={uploads.retryFailed}
+        onDismiss={uploads.clear}
+      />
 
       {body}
 
@@ -413,5 +474,5 @@ export function PhotosSection({
         </FileTrigger>
       )}
     </>
-  )
+  );
 }

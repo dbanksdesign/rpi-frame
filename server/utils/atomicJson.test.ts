@@ -14,7 +14,7 @@ describe('writeJsonAtomic', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    dirs.splice(0).forEach(d => fs.rmSync(d, { recursive: true, force: true }));
+    dirs.splice(0).forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
   });
 
   it('writes valid JSON and leaves no .tmp file', () => {

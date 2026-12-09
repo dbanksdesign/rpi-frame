@@ -16,14 +16,12 @@ export async function optimizeImage(filePath: string): Promise<boolean> {
   if (ext === '.gif') return false;
 
   const tmpPath = `${filePath}.tmp`;
-  let pipeline = sharp(filePath)
-    .rotate()
-    .resize({
-      width: MAX_DIMENSION,
-      height: MAX_DIMENSION,
-      fit: 'inside',
-      withoutEnlargement: true,
-    });
+  let pipeline = sharp(filePath).rotate().resize({
+    width: MAX_DIMENSION,
+    height: MAX_DIMENSION,
+    fit: 'inside',
+    withoutEnlargement: true,
+  });
 
   if (ext === '.png') pipeline = pipeline.png();
   else if (ext === '.webp') pipeline = pipeline.webp({ quality: 85 });

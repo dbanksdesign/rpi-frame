@@ -57,7 +57,10 @@ describe('thumbnails', () => {
     const root = await dataRoot();
     const first = await getThumbnail(root, 'photo.jpg');
     const before = fs.statSync(first).mtimeMs;
-    const [a, b] = await Promise.all([getThumbnail(root, 'photo.jpg'), getThumbnail(root, 'photo.jpg')]);
+    const [a, b] = await Promise.all([
+      getThumbnail(root, 'photo.jpg'),
+      getThumbnail(root, 'photo.jpg'),
+    ]);
     expect(a).toBe(first);
     expect(b).toBe(first);
     expect(fs.statSync(first).mtimeMs).toBe(before);

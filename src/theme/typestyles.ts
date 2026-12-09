@@ -1,9 +1,9 @@
-import { createTypeStyles } from 'typestyles'
+import { createTypeStyles } from 'typestyles';
 
 /** The app's TypeStyles instance. Class names come out as `frame-<name>`. */
-export const { style, global, recipe } = createTypeStyles({ scopeId: 'frame' })
+export const { style, global, recipe } = createTypeStyles({ scopeId: 'frame' });
 
-export { designTokens as t } from '@var-ui/core'
+export { designTokens as t } from '@var-ui/core';
 
 /** Breakpoints, matching Var UI's layout queries (40rem / 48rem / 64rem). */
 export const media = {
@@ -18,10 +18,10 @@ export const media = {
   /** Anywhere the tab bar shows, or any touch screen: big, thumb-sized controls. */
   thumb: '@media (width < 64rem), (pointer: coarse)',
   reducedMotion: '@media (prefers-reduced-motion: reduce)',
-} as const
+} as const;
 
 /** Height of the phone tab bar, excluding the safe-area inset under it. */
-export const TAB_BAR_HEIGHT = '4rem'
+export const TAB_BAR_HEIGHT = '4rem';
 
 /** Same breakpoint as `media.compact`, for `useMediaQuery`. */
-export const COMPACT_QUERY = '(width < 64rem)'
+export const COMPACT_QUERY = '(width < 64rem)';

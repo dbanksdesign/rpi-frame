@@ -46,7 +46,10 @@ const tailscale = createTailscaleClient(run);
 
 // Setup (WiFi onboarding). FRAME_SETUP=off disables it for dev machines.
 if (process.env.FRAME_SETUP === 'off') {
-  app.use('/api/setup', createDisabledSetupRouter(() => adminPort));
+  app.use(
+    '/api/setup',
+    createDisabledSetupRouter(() => adminPort),
+  );
 } else {
   const setupService = createSetupService({
     wifi: createWifiManager(run),
@@ -107,7 +110,9 @@ portalApp.use(app);
 const adminServer = createServer(portalApp);
 attachWebSocketUpgrade(adminServer);
 adminServer.on('error', (err: NodeJS.ErrnoException) => {
-  console.error(`Could not listen on port ${ADMIN_HTTP_PORT} (${err.code ?? 'error'}); admin stays on port ${PORT}`);
+  console.error(
+    `Could not listen on port ${ADMIN_HTTP_PORT} (${err.code ?? 'error'}); admin stays on port ${PORT}`,
+  );
 });
 adminServer.listen(ADMIN_HTTP_PORT, '0.0.0.0', () => {
   adminPort = 80;
@@ -119,4 +124,3 @@ server.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`WebSocket available at ws://0.0.0.0:${PORT}/ws`);
   console.log(`Access from other devices on your network using your Pi's IP address`);
 });
-

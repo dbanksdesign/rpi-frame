@@ -13,13 +13,10 @@ export function getProjectRoot(): string {
 
 export function ensureDirectories(): void {
   const dataRoot = getDataRoot();
-  const directories = [
-    path.join(dataRoot, 'uploads'),
-    path.join(dataRoot, 'data')
-  ];
+  const directories = [path.join(dataRoot, 'uploads'), path.join(dataRoot, 'data')];
 
   console.log('Data root:', dataRoot);
-  directories.forEach(dir => {
+  directories.forEach((dir) => {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
       console.log(`Created directory: ${dir}`);
@@ -28,4 +25,3 @@ export function ensureDirectories(): void {
     }
   });
 }
-
