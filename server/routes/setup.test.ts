@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vite-plus/test';
 import express from 'express';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';

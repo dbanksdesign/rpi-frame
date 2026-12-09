@@ -451,7 +451,7 @@ nobody's frame on an older version waiting for an update.
 
 - [ ] From `main`: `git switch -c throwaway-bad-release`. Make the server exit at startup, for
   example put `process.exit(1);` as the first line of `server/index.ts`. Check
-  `npx vitest run` still passes (the release workflow runs it before publishing). If a test
+  `pnpm test` still passes (the release workflow runs it before publishing). If a test
   imports that file, pick another change that makes startup fail and note which.
 - [ ] `git commit -am "throwaway: exit at startup"`, `git tag v0.1.2`, `git push origin v0.1.2`.
   Wait for the workflow to publish it.

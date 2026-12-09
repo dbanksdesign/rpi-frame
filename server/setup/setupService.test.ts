@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vite-plus/test';
 import express from 'express';
 import net from 'net';
 import type { Server } from 'http';
@@ -63,7 +63,7 @@ function setup(opts: { grace?: number; savedGrace?: number; noSavedGrace?: numbe
 }
 
 describe('setupService', () => {
-  let errSpy: ReturnType<typeof vi.spyOn>;
+  let errSpy: MockInstance<typeof console.error>;
   beforeEach(() => {
     vi.useFakeTimers();
     errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

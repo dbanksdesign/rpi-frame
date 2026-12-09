@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { failureTitle, groupFailures } from './uploadFailures'
 import { enqueue, pendingUploads, precheck, TOO_BIG } from './useUploader'
 

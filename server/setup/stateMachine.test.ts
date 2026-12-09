@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 import { nextPhase, WIFI_LOSS_MINUTES } from './stateMachine';
 import type { NextPhaseInput, SetupPhase } from './types';
 

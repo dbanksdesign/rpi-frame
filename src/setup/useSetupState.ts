@@ -33,7 +33,7 @@ export function useSetupState(): { state: SetupState | null; screen: Screen; dis
       }
       if (!cancelled) timer = setTimeout(poll, POLL_MS)
     }
-    poll()
+    void poll()
 
     return () => {
       cancelled = true

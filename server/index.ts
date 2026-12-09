@@ -92,9 +92,9 @@ if (fs.existsSync(indexPath)) {
     res.sendFile(indexPath);
   });
 } else {
-  console.log('Frontend not built. Run "npm run build" to build the application.');
+  console.log('Frontend not built. Run "pnpm build" to build the application.');
   app.get('*', (_, res) => {
-    res.status(404).send('Frontend not built. Please run "npm run build" first.');
+    res.status(404).send('Frontend not built. Please run "pnpm build" first.');
   });
 }
 

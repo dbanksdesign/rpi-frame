@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vite-plus/test';
 import express from 'express';
 import request from 'supertest';
 import { createRemoteAccessRouter } from './remoteAccess';

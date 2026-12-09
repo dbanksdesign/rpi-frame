@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { describeDuration, fromMs, shortDuration, toMs, validateDuration } from './duration'
 
 describe('duration helpers', () => {

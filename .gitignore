@@ -8,3 +8,4 @@ data/*
 .env
 
 release-out/
+.vite-hooks/_

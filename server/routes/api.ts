@@ -10,7 +10,6 @@ import {
   ImageMetadata, 
   Collection,
   getImages, 
-  saveImages, 
   addImage, 
   removeImage, 
   toggleImageActive, 
@@ -65,7 +64,7 @@ router.get('/images', (req: Request, res: Response) => {
   try {
     const images = getImages();
     res.json(images);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch images' });
   }
 });
@@ -84,7 +83,7 @@ router.get('/images/active', (req: Request, res: Response) => {
     }
     
     res.json(images);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch active images' });
   }
 });
@@ -94,7 +93,7 @@ router.get('/slideshow/state', (req: Request, res: Response) => {
   try {
     const state = getSlideshowState();
     res.json(state);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch slideshow state' });
   }
 });
@@ -106,7 +105,7 @@ router.post('/slideshow/current', (req: Request, res: Response) => {
     setCurrentImage(imageId);
     broadcastStateUpdated();
     res.json({ success: true, currentImageId: imageId });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to set current image' });
   }
 });
@@ -121,7 +120,7 @@ router.post('/slideshow/duration', (req: Request, res: Response) => {
     setSlideshowDuration(duration);
     broadcastStateUpdated();
     res.json({ success: true, duration });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to set slideshow duration' });
   }
 });
@@ -134,7 +133,7 @@ router.post('/slideshow/collection', (req: Request, res: Response) => {
     broadcastStateUpdated();
     broadcastImagesUpdated(); // Images list changes when collection filter changes
     res.json({ success: true, activeCollectionId: collectionId });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to set active collection' });
   }
 });
@@ -146,7 +145,7 @@ router.get('/collections', (req: Request, res: Response) => {
   try {
     const collections = getCollections();
     res.json(collections);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch collections' });
   }
 });
@@ -170,7 +169,7 @@ router.post('/collections', (req: Request, res: Response) => {
     addCollection(collection);
     broadcastCollectionsUpdated();
     res.json(collection);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to create collection' });
   }
 });
@@ -200,7 +199,7 @@ router.patch('/collections/:id', (req: Request, res: Response) => {
     } else {
       res.status(404).json({ error: 'Collection not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to update collection' });
   }
 });
@@ -218,7 +217,7 @@ router.delete('/collections/:id', (req: Request, res: Response) => {
     } else {
       res.status(404).json({ error: 'Collection not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete collection' });
   }
 });
@@ -235,7 +234,7 @@ router.post('/collections/:collectionId/images/:imageId', (req: Request, res: Re
     } else {
       res.status(404).json({ error: 'Image not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to add image to collection' });
   }
 });
@@ -252,7 +251,7 @@ router.delete('/collections/:collectionId/images/:imageId', (req: Request, res: 
     } else {
       res.status(404).json({ error: 'Image not found or not in collection' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to remove image from collection' });
   }
 });
@@ -286,7 +285,7 @@ router.post('/images/upload', upload.single('image'), async (req: Request, res: 
     addImage(imageMetadata);
     broadcastImagesUpdated();
     res.json(imageMetadata);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to upload image' });
   }
 });
@@ -319,7 +318,7 @@ router.patch('/images/:id/toggle', (req: Request, res: Response) => {
     } else {
       res.status(404).json({ error: 'Image not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to toggle image status' });
   }
 });
@@ -347,7 +346,7 @@ router.delete('/images/:id', (req: Request, res: Response) => {
     removeImage(id);
     broadcastImagesUpdated();
     res.json({ success: true });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete image' });
   }
 });
@@ -394,8 +393,8 @@ router.post('/display/toggle', async (req: Request, res: Response) => {
     displayState = power;
     console.log(`✓ Display ${power ? 'ON' : 'OFF'} using xset`);
     res.json({ success: true, isOn: power, method: 'xset' });
-  } catch (error: any) {
-    const errorMsg = error?.message || String(error);
+  } catch (error) {
+    const errorMsg = (error instanceof Error && error.message) || String(error);
     console.error('Failed to toggle display:', errorMsg);
     res.status(500).json({ 
       error: 'Failed to toggle display',

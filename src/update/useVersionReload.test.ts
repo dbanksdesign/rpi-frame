@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { shouldReload } from './useVersionReload'
 
 describe('shouldReload', () => {

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, type Mock } from 'vite-plus/test';
+import type { ChildProcess } from 'child_process';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { EventEmitter } from 'events';
@@ -36,19 +37,28 @@ describe('status', () => {
   });
 });
 
+type FakeChild = EventEmitter & {
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+  kill: Mock;
+  cmd: string;
+  args: string[];
+};
+
 function fakeSpawn() {
-  const children: any[] = [];
+  const children: FakeChild[] = [];
   const spawnFn = vi.fn((cmd: string, args: string[]) => {
-    const child: any = new EventEmitter();
-    child.stdout = new EventEmitter();
-    child.stderr = new EventEmitter();
-    child.kill = vi.fn();
-    child.cmd = cmd;
-    child.args = args;
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: vi.fn(),
+      cmd,
+      args,
+    });
     children.push(child);
-    return child;
+    return child as unknown as ChildProcess;
   });
-  return { spawnFn: spawnFn as any, children };
+  return { spawnFn, children };
 }
 
 describe('startLogin', () => {

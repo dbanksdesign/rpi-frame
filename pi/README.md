@@ -286,15 +286,15 @@ in to run that, put the card in another machine and copy `cmdline.txt.slate-fram
 
 ## Tests
 
-`npm run test:install` (`pi/test/install-dry-run.test.sh`) is offline and needs no root. It checks
+`pnpm test:install` (`pi/test/install-dry-run.test.sh`) is offline and needs no root. It checks
 the dry-run plan and order, argument validation, the sudoers text (with `visudo -cf` when
 installed), the root-grow and partition planners, the unit files (with `systemd-analyze verify` when installed)
 and the polkit rule.
 
-`npm run test:bootstrap` (`pi/test/bootstrap.test.sh`) runs `bootstrap.sh` against `file://`
+`pnpm test:bootstrap` (`pi/test/bootstrap.test.sh`) runs `bootstrap.sh` against `file://`
 release fixtures: tag validation, checksum mismatch and unexpected archive entries refused,
 arguments passed through, the `current` switch, `--dry-run` installing nothing, and an end-to-end
-dry run of a bundle built by `scripts/make-release.sh`. `npm run test:release` checks the bundle's
+dry run of a bundle built by `scripts/make-release.sh`. `pnpm test:release` checks the bundle's
 contents and checksums.
 
 ## Not verified on real hardware

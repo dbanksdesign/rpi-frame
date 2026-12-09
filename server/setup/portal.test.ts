@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vite-plus/test';
 import express from 'express';
 import net from 'net';
 import type { Server } from 'http';
@@ -16,7 +16,7 @@ function fakeService(): SetupService {
     scanNetworks: vi.fn(async () => [{ ssid: 'Home', signal: 80, secured: true }]),
     submitWifi: vi.fn(async () => {}),
     notePortalActivity: vi.fn(),
-  } as SetupService;
+  } as unknown as SetupService;
 }
 
 let server: Server | null = null;
