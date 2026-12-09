@@ -218,7 +218,7 @@ Unplug it only after the green LED stops flashing.
 ## First boot (the brother)
 
 Plug it in. For about 15 seconds the screen shows "Getting ready for setup…" with a spinner and
-a countdown, then "join WiFi `PhotoFrame-Setup`" with a QR code and password. On his phone the
+a countdown, then "join WiFi `SlateFrame-Setup`" with a QR code and password. On his phone the
 setup page opens; he picks his WiFi from the list of nearby networks (or types its name), can tick
 "Show password" to check a long password, and the frame's screen says whether it worked. Then the
 "You're all set" card shows the admin page address, `http://<name>.local` (port 80; the app also

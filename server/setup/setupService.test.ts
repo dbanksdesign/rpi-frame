@@ -80,7 +80,7 @@ describe('setupService', () => {
     expect(s.service.getState().phase).toBe('NO_WIFI');
     expect(s.wifi.startHotspot).toHaveBeenCalledTimes(1);
     const [ssid, pw] = s.wifi.startHotspot.mock.calls[0] as unknown as [string, string];
-    expect(ssid).toBe('PhotoFrame-Setup');
+    expect(ssid).toBe('SlateFrame-Setup');
     expect(pw).toMatch(/^[A-HJ-KM-NP-Za-km-z2-9]{10}$/);
     expect(s.service.getState().hotspot).toEqual({ ssid, password: pw });
     expect(s.service.isHotspotUp()).toBe(true);
@@ -149,14 +149,14 @@ describe('setupService', () => {
     const s = setup();
     s.wifi.scan.mockResolvedValueOnce([
       { ssid: 'Home', signal: 80, secured: true },
-      { ssid: 'PhotoFrame-Setup', signal: 99, secured: true },
+      { ssid: 'SlateFrame-Setup', signal: 99, secured: true },
       { ssid: 'Cafe', signal: 40, secured: false },
     ] as never);
     s.service.start();
     await s.tick();
     expect(s.service.isHotspotUp()).toBe(true);
     // With the hotspot up a live scan only sees the hotspot: it must not be used.
-    s.wifi.scan.mockResolvedValue([{ ssid: 'PhotoFrame-Setup', signal: 99, secured: true }] as never);
+    s.wifi.scan.mockResolvedValue([{ ssid: 'SlateFrame-Setup', signal: 99, secured: true }] as never);
     const scansBefore = s.wifi.scan.mock.calls.length;
     expect(await s.service.scanNetworks()).toEqual([
       { ssid: 'Home', signal: 80, secured: true },
@@ -172,7 +172,7 @@ describe('setupService', () => {
     s.service.start();
     await s.tick();
     // A failed join restarts the hotspot; the radio has not seen anything yet.
-    s.wifi.scan.mockResolvedValue([{ ssid: 'PhotoFrame-Setup', signal: 99, secured: true }] as never);
+    s.wifi.scan.mockResolvedValue([{ ssid: 'SlateFrame-Setup', signal: 99, secured: true }] as never);
     s.f.connectError = new Error('Could not connect — check the password');
     await s.service.submitWifi('Home', 'wrong', false);
     expect(s.service.isHotspotUp()).toBe(true);
@@ -254,7 +254,7 @@ describe('setupService', () => {
     expect(s.wifi.stopHotspot).toHaveBeenCalledTimes(1);
     expect(s.wifi.connect).toHaveBeenCalledWith('Home', 'secret-pass', false);
     expect(s.wifi.startHotspot).toHaveBeenCalledTimes(2);
-    expect(s.wifi.startHotspot).toHaveBeenLastCalledWith('PhotoFrame-Setup', pw);
+    expect(s.wifi.startHotspot).toHaveBeenLastCalledWith('SlateFrame-Setup', pw);
     const state = s.service.getState();
     expect(state.lastError).toBe('Could not join that WiFi network');
     expect(state.hotspot?.password).toBe(pw);
@@ -531,7 +531,7 @@ describe('setupService', () => {
       await s.advance(8_000);
       expect(s.service.isHotspotUp()).toBe(true);
       expect(s.wifi.startHotspot).toHaveBeenCalledTimes(2);
-      expect(s.wifi.startHotspot).toHaveBeenLastCalledWith('PhotoFrame-Setup', pw);
+      expect(s.wifi.startHotspot).toHaveBeenLastCalledWith('SlateFrame-Setup', pw);
       expect(s.service.getState().hotspot?.password).toBe(pw);
       expect(s.service.getState().phase).toBe('NO_WIFI');
       // and it tries again 5 minutes later

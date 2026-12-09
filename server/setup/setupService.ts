@@ -6,7 +6,7 @@ import type { TailscaleClient } from './tailscale';
 import { nextPhase } from './stateMachine';
 import type { SetupPhase, SetupProgress, SetupState } from './types';
 
-export const HOTSPOT_SSID = 'PhotoFrame-Setup';
+export const HOTSPOT_SSID = 'SlateFrame-Setup';
 const DEFAULT_MDNS_HOST = 'slateframe';
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 const PASSWORD_LENGTH = 10;
