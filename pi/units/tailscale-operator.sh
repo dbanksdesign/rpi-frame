@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# tailscale-operator.sh -- installed as /usr/local/lib/photo-frame/tailscale-operator.sh
-# (root:root 0755) and run as root before every start of photo-frame-server
+# tailscale-operator.sh -- installed as /usr/local/lib/slate-frame/tailscale-operator.sh
+# (root:root 0755) and run as root before every start of slate-frame-server
 # (ExecStartPre=+-...). It re-asserts `tailscale set --operator=frame`, which
 # lets the server (user frame) run `tailscale up` to show the login QR code.
 #

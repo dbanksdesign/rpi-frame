@@ -1,8 +1,8 @@
-# Raspberry Pi Digital Photo Frame
+# Slate Frame
 
-A plug-and-play photo frame for a Raspberry Pi 5. The Pi shows a full-screen slideshow (Chromium
-in kiosk mode), and you manage it from a phone or laptop on the same network: upload photos,
-group them into collections, pick what plays and for how long, turn the screen off and on, set
+Slate Frame is a plug-and-play photo frame for a Raspberry Pi 5. The Pi shows a full-screen slideshow
+(Chromium in kiosk mode), and you manage it from a phone or laptop on the same network: upload
+photos, group them into collections, pick what plays and for how long, turn the screen off and on, set
 the screen orientation, connect Tailscale and install updates.
 
 ## Setting up a frame
@@ -42,7 +42,7 @@ Screen on/off and screen orientation only work on the Pi; on a computer they sho
 ## Project structure
 
 ```
-rpi-frame/
+slate-frame/
 ├── server/            Express API: photos, slideshow state, display, setup, remote access, updates
 ├── src/               React app: the slideshow (/slideshow), setup screen and admin page (/manage)
 ├── start.sh           Kiosk launcher (rotation, no blanking, Chromium); the installer copies it

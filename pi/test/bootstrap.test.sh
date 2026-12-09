@@ -28,7 +28,7 @@ mkdir -p "$STUBS"
 # "sudo mktemp -d" is root-only (0700, root-owned), so the caller cannot look
 # inside it. Without root we model that as mode 000 for the caller, opened
 # up only while a sudo command runs, until "sudo chmod" makes it readable.
-# (Bugbot on dbanksdesign/rpi-frame#3: a plain "exec" stub hid a user-side
+# (Bugbot on phthalo-dev/slate-frame#3: a plain "exec" stub hid a user-side
 # check of the stage that always failed for real.)
 ROOTONLY="$STUBS/rootonly.list"
 cat > "$STUBS/sudo.rootlike" << 'STUB'
@@ -77,11 +77,11 @@ make_bundle() {
   printf '%s\n' "$content" > "$src/pi/install.sh"
   printf '#!/bin/sh\n' > "$src/start.sh"
   printf '%s\n' "$tag" > "$src/VERSION"
-  tar -C "$src" -czf "$SRV/$tag/frame-installer-$tag.tar.gz" pi start.sh VERSION
+  tar -C "$src" -czf "$SRV/$tag/slate-frame-installer-$tag.tar.gz" pi start.sh VERSION
   write_sum "$tag"
 }
 write_sum() { # <tag>
-  local f="$SRV/$1/frame-installer-$1.tar.gz"
+  local f="$SRV/$1/slate-frame-installer-$1.tar.gz"
   printf '%s  %s\n' "$(sha_of "$f")" "${f##*/}" > "$f.sha256"
 }
 
@@ -120,7 +120,7 @@ new_sandbox
 make_bundle v1.2.3
 run_boot --owner-key "$SB/my key.pub" --name photoframe --tag v1.2.3 --data-partition=none
 assert_eq "$RC" 7 "install.sh exit code passed through"
-assert_contains "$OUT" "verified sha256 $(sha_of "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz")" "verified line"
+assert_contains "$OUT" "verified sha256 $(sha_of "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz")" "verified line"
 assert_contains "$OUT" "STUB-INSTALL here=$IROOT/current/pi" "runs install.sh via current/"
 args="$(grep '^ARG\[' <<< "$OUT" | tr '\n' ' ')"
 assert_eq "$args" "ARG[--tag] ARG[v1.2.3] ARG[--owner-key] ARG[$SB/my key.pub] ARG[--name] ARG[photoframe] ARG[--data-partition=none] " "arguments"
@@ -141,7 +141,7 @@ assert_eq "$(grep '^ARG\[' <<< "$OUT" | head -2 | tr '\n' ' ')" "ARG[--tag] ARG[
 echo "== checksum mismatch is refused"
 new_sandbox
 make_bundle v1.2.3
-printf '%s  frame-installer-v1.2.3.tar.gz\n' "$(printf '0%.0s' {1..64})" > "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz.sha256"
+printf '%s  slate-frame-installer-v1.2.3.tar.gz\n' "$(printf '0%.0s' {1..64})" > "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz.sha256"
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "mismatch exit"
 assert_contains "$OUT" "checksum mismatch" "mismatch message"
@@ -152,7 +152,7 @@ assert_eq "$(ls -A "$TMPD")" "" "temp dir cleaned"
 echo "== tampered bundle (sha from before the change) is refused"
 new_sandbox
 make_bundle v1.2.3
-printf 'extra' >> "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz"
+printf 'extra' >> "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz"
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "tampered exit"
 assert_true "nothing installed" test ! -e "$IROOT"
@@ -160,10 +160,10 @@ assert_true "nothing installed" test ! -e "$IROOT"
 echo "== malformed or missing checksum file is refused"
 new_sandbox
 make_bundle v1.2.3
-echo "not a checksum" > "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz.sha256"
+echo "not a checksum" > "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz.sha256"
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "malformed exit"
-rm -f "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz.sha256"
+rm -f "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz.sha256"
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "missing .sha256 exit"
 assert_true "nothing installed" test ! -e "$IROOT"
@@ -179,7 +179,7 @@ new_sandbox
 mkdir -p "$SB/evil/pi" "$SRV/v1.2.3"
 printf '%s\n' "$STUB_INSTALL" > "$SB/evil/pi/install.sh"
 echo x > "$SB/evil/etc-passwd"
-tar -C "$SB/evil" -czf "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz" pi etc-passwd
+tar -C "$SB/evil" -czf "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz" pi etc-passwd
 write_sum v1.2.3
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "stray top-level entry exit"
@@ -187,7 +187,7 @@ new_sandbox
 mkdir -p "$SB/evil/pi" "$SRV/v1.2.3"
 printf '%s\n' "$STUB_INSTALL" > "$SB/evil/pi/install.sh"
 ln -s /etc "$SB/evil/pi/etc"
-tar -C "$SB/evil" -czf "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz" pi
+tar -C "$SB/evil" -czf "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz" pi
 write_sum v1.2.3
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "symlink entry exit"
@@ -195,7 +195,7 @@ assert_true "nothing installed" test ! -e "$IROOT"
 new_sandbox
 mkdir -p "$SB/evil/pi" "$SRV/v1.2.3"
 echo x > "$SB/evil/pi/readme"
-tar -C "$SB/evil" -czf "$SRV/v1.2.3/frame-installer-v1.2.3.tar.gz" pi
+tar -C "$SB/evil" -czf "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz" pi
 write_sum v1.2.3
 run_boot --tag v1.2.3 --owner-key k
 assert_eq "$RC" 10 "bundle without pi/install.sh exit"

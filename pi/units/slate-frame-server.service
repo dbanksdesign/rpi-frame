@@ -1,5 +1,5 @@
 [Unit]
-Description=Photo frame server (slideshow, admin page, setup and updates)
+Description=Slate Frame server (slideshow, admin page, setup and updates)
 # Ordering only (no Wants=network-online.target): a frame with no WiFi must not
 # wait for NetworkManager-wait-online before it can show the setup screen.
 After=network-online.target NetworkManager.service tailscaled.service
@@ -14,7 +14,7 @@ WorkingDirectory=/data/current
 # or `tailscale logout` can clear) so the server may run `tailscale up`.
 # '+' runs it as root despite User=frame; '-' means a failure never blocks the
 # start (the helper also always exits 0).
-ExecStartPre=+-/usr/local/lib/photo-frame/tailscale-operator.sh
+ExecStartPre=+-/usr/local/lib/slate-frame/tailscale-operator.sh
 ExecStart=/usr/bin/node /data/current/dist/server/index.js
 Environment=NODE_ENV=production PORT=3000 FRAME_DATA_DIR=/data
 # Display Off/On runs `DISPLAY=:0 xset ...`, which needs the X cookie LightDM

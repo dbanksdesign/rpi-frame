@@ -3,7 +3,7 @@
 # installer bundle of a GitHub release, checks it against the release's
 # .sha256, unpacks it to a root-owned place and runs its pi/install.sh.
 #
-#   curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/latest/download/bootstrap.sh
+#   curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/latest/download/bootstrap.sh
 #   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe [--dry-run] [...]
 #
 # Every argument except --tag goes to pi/install.sh unchanged (see pi/README.md).
@@ -13,7 +13,7 @@
 # matches the installer.
 #
 # The bundle goes to $FRAME_INSTALLER_ROOT/<tag> (default
-# /usr/local/lib/photo-frame/installer), with a "current" symlink to it; older
+# /usr/local/lib/slate-frame/installer), with a "current" symlink to it; older
 # tags there are removed. It stays on the frame: prepare-handoff.sh and later
 # re-runs of install.sh live in current/pi/. With --dry-run nothing is
 # installed and no root is needed: the bundle is unpacked to a temp dir, its
@@ -34,12 +34,12 @@ set -euo pipefail
 # e.g. en_GB.UTF-8 they are not ASCII ranges. Compare by byte value.
 if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
-REPO_SLUG="dbanksdesign/rpi-frame"
+REPO_SLUG="phthalo-dev/slate-frame"
 # scripts/make-release.sh replaces this placeholder with the release's tag.
 RELEASE_TAG="@RELEASE_TAG@"
 BASE="${FRAME_RELEASE_BASE_URL:-https://github.com/$REPO_SLUG/releases/download}"
 LATEST_URL="${FRAME_LATEST_URL:-https://api.github.com/repos/$REPO_SLUG/releases/latest}"
-INSTALLER_ROOT="${FRAME_INSTALLER_ROOT:-/usr/local/lib/photo-frame/installer}"
+INSTALLER_ROOT="${FRAME_INSTALLER_ROOT:-/usr/local/lib/slate-frame/installer}"
 TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$'
 # https only (plus file:// for the offline tests); redirects must stay https.
 CURL=(curl -fsSL --retry 2 --connect-timeout 15 --max-time 300 --proto '=https,file' --proto-redir '=https')
@@ -54,7 +54,7 @@ usage() {
   cat << EOF
 Usage: bash bootstrap.sh [--tag vX.Y.Z] --owner-key <file-or-key> [install.sh options]
 
-Downloads the photo-frame installer for a release from github.com/$REPO_SLUG,
+Downloads the slate-frame installer for a release from github.com/$REPO_SLUG,
 verifies its sha256, unpacks it to $INSTALLER_ROOT/<tag>
 and runs its pi/install.sh with the other arguments (and --tag).
 
@@ -134,7 +134,7 @@ fi
 [[ "$TAG" =~ $TAG_RE ]] || die "--tag must look like vX.Y.Z (got '$TAG')" 2
 
 # ---- download and verify -----------------------------------------------------
-NAME="frame-installer-$TAG.tar.gz"
+NAME="slate-frame-installer-$TAG.tar.gz"
 URL="$BASE/$TAG/$NAME"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

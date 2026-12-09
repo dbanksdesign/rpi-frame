@@ -86,8 +86,8 @@ describe('update service', () => {
     const f = okFetch(release());
     await make({ fetch: f }).check();
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.github.com/repos/dbanksdesign/rpi-frame/releases/latest');
-    expect(init.headers).toMatchObject({ Accept: 'application/vnd.github+json', 'User-Agent': 'photo-frame' });
+    expect(url).toBe('https://api.github.com/repos/phthalo-dev/slate-frame/releases/latest');
+    expect(init.headers).toMatchObject({ Accept: 'application/vnd.github+json', 'User-Agent': 'slate-frame' });
   });
 
   it('never throws: rejection, 403, 404 and bad JSON give a short error', async () => {

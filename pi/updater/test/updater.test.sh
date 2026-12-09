@@ -81,7 +81,7 @@ new_sandbox() {
   export FRAME_HEALTH_TIMEOUT=6
   export FRAME_HEALTH_INTERVAL=1
   export FRAME_KEEP=2
-  export FRAME_SERVICE=photo-frame-server
+  export FRAME_SERVICE=slate-frame-server
 }
 
 # publish_release <tag> [version-in-file]  -> good tarball + checksum
@@ -90,15 +90,15 @@ publish_release() {
   rm -rf "$src"; mkdir -p "$src/dist/server" "$SB/srv/$tag"
   echo "// server" > "$src/dist/server/index.js"
   echo "$ver" > "$src/VERSION"
-  tar -C "$src" -czf "$SB/srv/$tag/frame-$tag.tar.gz" .
-  echo "$(sha_of "$SB/srv/$tag/frame-$tag.tar.gz")  frame-$tag.tar.gz" > "$SB/srv/$tag/frame-$tag.tar.gz.sha256"
+  tar -C "$src" -czf "$SB/srv/$tag/slate-frame-$tag.tar.gz" .
+  echo "$(sha_of "$SB/srv/$tag/slate-frame-$tag.tar.gz")  slate-frame-$tag.tar.gz" > "$SB/srv/$tag/slate-frame-$tag.tar.gz.sha256"
 }
 
 # publish_raw_tar <tag> <tarfile>: serve an arbitrary tar with a matching checksum
 publish_raw_tar() {
   mkdir -p "$SB/srv/$1"
-  cp "$2" "$SB/srv/$1/frame-$1.tar.gz"
-  echo "$(sha_of "$2")  frame-$1.tar.gz" > "$SB/srv/$1/frame-$1.tar.gz.sha256"
+  cp "$2" "$SB/srv/$1/slate-frame-$1.tar.gz"
+  echo "$(sha_of "$2")  slate-frame-$1.tar.gz" > "$SB/srv/$1/slate-frame-$1.tar.gz.sha256"
 }
 
 # old_release <tag> <touch -t stamp>
@@ -133,9 +133,9 @@ t_success() {
   assert_eq "$(status_json)" '{"state":"succeeded","tag":"v1.0.0","message":"Updated to v1.0.0"}' "status"
   assert_eq "$(ls "$FRAME_DATA_DIR/releases" | tr '\n' ' ')" "v0.0.3 v1.0.0 " "pruned to newest 2"
   assert_eq "$(calls)" 1 "systemctl restart calls"
-  assert_eq "$(grep -v '^is-active ' "$STUB_STATE/systemctl.log")" "restart photo-frame-server" "systemctl args"
+  assert_eq "$(grep -v '^is-active ' "$STUB_STATE/systemctl.log")" "restart slate-frame-server" "systemctl args"
   assert_eq "$(grep -c . "$STUB_STATE/health.log")" 3 "three consecutive good probes before healthy"
-  assert_eq "$(grep -c -x 'is-active --quiet photo-frame-server' "$STUB_STATE/systemctl.log")" 3 "is-active checked on each good probe"
+  assert_eq "$(grep -c -x 'is-active --quiet slate-frame-server' "$STUB_STATE/systemctl.log")" 3 "is-active checked on each good probe"
   assert_true "no temp dir left" no_tmp_left
   assert_eq "$(file_mode "$FRAME_DATA_DIR/update-status.json")" 644 "status mode"
 }
@@ -144,7 +144,7 @@ t_bad_checksum() {
   new_sandbox
   old_release v0.0.1 202401010000; ln -s releases/v0.0.1 "$FRAME_DATA_DIR/current"
   publish_release v1.0.0
-  echo "$(printf '0%.0s' {1..64})  frame-v1.0.0.tar.gz" > "$SB/srv/v1.0.0/frame-v1.0.0.tar.gz.sha256"
+  echo "$(printf '0%.0s' {1..64})  slate-frame-v1.0.0.tar.gz" > "$SB/srv/v1.0.0/slate-frame-v1.0.0.tar.gz.sha256"
   run_update v1.0.0
   assert_eq "$RC" 10 "exit code"
   assert_eq "$(cur)" releases/v0.0.1 "current unchanged"
@@ -164,7 +164,7 @@ t_garbage_tarball() {
   assert_eq "$(cur)" releases/v0.0.1 "current unchanged (garbage)"
   assert_true "no temp left (garbage)" no_tmp_left
   publish_release v1.0.1
-  head -c 100 "$SB/srv/v1.0.1/frame-v1.0.1.tar.gz" > "$SB/trunc.tgz"
+  head -c 100 "$SB/srv/v1.0.1/slate-frame-v1.0.1.tar.gz" > "$SB/trunc.tgz"
   publish_raw_tar v1.0.1 "$SB/trunc.tgz"
   run_update v1.0.1
   assert_eq "$RC" 10 "truncated exit"

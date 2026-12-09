@@ -242,7 +242,7 @@ l_tsstop="$(line_of "systemctl [stop] [tailscaled")"
 l_del="$(line_of "nmcli [connection] [delete]")"
 l_sync="$(line_of "sync")"
 l_off="$(line_of "systemctl [poweroff]")"
-l_srv="$(line_of "systemctl [stop] [photo-frame-server.service]")"
+l_srv="$(line_of "systemctl [stop] [slate-frame-server.service]")"
 last_call="$(calls | tail -1)"
 assert_eq "$last_call" "systemctl [poweroff]" "poweroff is the last recorded call"
 if [[ -n "$l_srv" && -n "$l_logout" && -n "$l_tsstop" && -n "$l_del" && -n "$l_sync" && -n "$l_off" \

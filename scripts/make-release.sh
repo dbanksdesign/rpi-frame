@@ -2,10 +2,10 @@
 # make-release.sh <tag> [--skip-build] [--skip-install]
 #
 # Produces, in release-out/ (override with FRAME_RELEASE_OUT):
-#   frame-<tag>.tar.gz (+ .sha256): the app. Its top level contains dist/,
+#   slate-frame-<tag>.tar.gz (+ .sha256): the app. Its top level contains dist/,
 #     package.json, package-lock.json, production node_modules/ and VERSION,
 #     which is the layout pi/updater/frame-update.sh expects.
-#   frame-installer-<tag>.tar.gz (+ .sha256): pi/ (without its tests), start.sh
+#   slate-frame-installer-<tag>.tar.gz (+ .sha256): pi/ (without its tests), start.sh
 #     and VERSION, the layout pi/install.sh expects; pi/bootstrap.sh fetches it.
 #   bootstrap.sh (+ .sha256): pi/bootstrap.sh with this tag as its default.
 #
@@ -38,8 +38,8 @@ PROJECT="${FRAME_PROJECT_DIR:-$HERE/..}"
 PROJECT="$(cd "$PROJECT" && pwd)"
 OUT_DIR="${FRAME_RELEASE_OUT:-$PROJECT/release-out}"
 
-NAME="frame-$TAG.tar.gz"
-INAME="frame-installer-$TAG.tar.gz"
+NAME="slate-frame-$TAG.tar.gz"
+INAME="slate-frame-installer-$TAG.tar.gz"
 
 # Keep macOS tar from adding AppleDouble (._*) entries.
 export COPYFILE_DISABLE=1

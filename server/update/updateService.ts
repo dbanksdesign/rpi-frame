@@ -4,7 +4,7 @@ import type { Run } from '../setup/exec';
 import { getDataRoot } from '../utils/paths';
 import { readVersion } from '../utils/version';
 
-const RELEASES_URL = 'https://api.github.com/repos/dbanksdesign/rpi-frame/releases/latest';
+const RELEASES_URL = 'https://api.github.com/repos/phthalo-dev/slate-frame/releases/latest';
 const TAG_RE = /^v\d+\.\d+\.\d+$/;
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const NOTES_MAX = 2000;
@@ -87,7 +87,7 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
     }
     try {
       const res = await doFetch(RELEASES_URL, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'photo-frame' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'slate-frame' },
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) {

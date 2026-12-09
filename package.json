@@ -1,7 +1,7 @@
 {
-  "name": "rpi-photo-frame",
-  "version": "1.0.0",
-  "description": "Digital photo frame web application for Raspberry Pi",
+  "name": "slate-frame",
+  "version": "0.3.0",
+  "description": "A plug-and-play Raspberry Pi photo frame, managed from your phone",
   "main": "dist/server/index.js",
   "engines": {
     "node": ">=26"

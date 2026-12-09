@@ -38,10 +38,10 @@ printf 'ssh-ed25519 not-base64!!\n' > "$FIX/garbage.pub"
 
 # Release fixtures: nested (<dir>/<tag>/files) and flat (<dir>/files) layouts.
 mkdir -p "$FIX/rel-nested/v1.2.3" "$FIX/rel-flat" "$FIX/rel-empty"
-: > "$FIX/rel-nested/v1.2.3/frame-v1.2.3.tar.gz"
-: > "$FIX/rel-nested/v1.2.3/frame-v1.2.3.tar.gz.sha256"
-: > "$FIX/rel-flat/frame-v1.2.3.tar.gz"
-: > "$FIX/rel-flat/frame-v1.2.3.tar.gz.sha256"
+: > "$FIX/rel-nested/v1.2.3/slate-frame-v1.2.3.tar.gz"
+: > "$FIX/rel-nested/v1.2.3/slate-frame-v1.2.3.tar.gz.sha256"
+: > "$FIX/rel-flat/slate-frame-v1.2.3.tar.gz"
+: > "$FIX/rel-flat/slate-frame-v1.2.3.tar.gz.sha256"
 
 # run_install <args...>: runs the installer inside the sandbox.
 # Sets OUT (stdout+stderr) and RC.
@@ -80,9 +80,9 @@ for title in "Preflight" "Packages" "Users" "Disk layout" "Data layout" "Persist
 done
 assert_contains "$OUT" "dry run" "says it is a dry run"
 assert_contains "$OUT" "/usr/local/sbin/frame-update" "installs the updater"
-assert_contains "$OUT" "/etc/sudoers.d/photo-frame-update (root:root 0440)" "sudoers mode/owner"
+assert_contains "$OUT" "/etc/sudoers.d/slate-frame-update (root:root 0440)" "sudoers mode/owner"
 assert_contains "$OUT" "visudo -cf" "sudoers validated"
-assert_contains "$OUT" "photo-frame-server.service" "server unit"
+assert_contains "$OUT" "slate-frame-server.service" "server unit"
 assert_contains "$OUT" "address=/#/10.42.0.1" "captive DNS"
 assert_contains "$OUT" "autologin-user=frame" "autologin"
 assert_contains "$OUT" "autologin-session=rpd-x" "X11 session (trixie name in a dry run)"
@@ -107,22 +107,21 @@ assert_contains "$OUT" "netplan generate" "netplan output regenerated"
 L_NMBIND="$(printf '%s\n' "$OUT" | grep -n '^    \$ mount /etc/NetworkManager/system-connections' | head -n 1 | cut -d: -f1)"
 L_NETPLAN="$(printf '%s\n' "$OUT" | grep -n 'netplan generate' | head -n 1 | cut -d: -f1)"
 if [[ -n "$L_NMBIND" && -n "$L_NETPLAN" && "$L_NETPLAN" -gt "$L_NMBIND" ]]; then ok; else bad "netplan migration must come after the system-connections bind mount"; fi
-assert_contains "$OUT" "/etc/rpi/swap.conf.d/photo-frame.conf" "swap drop-in"
+assert_contains "$OUT" "/etc/rpi/swap.conf.d/slate-frame.conf" "swap drop-in"
 assert_contains "$OUT" "Mechanism=zram" "zram-only swap"
 assert_contains "$OUT" "/etc/cloud/cloud-init.disabled" "cloud-init disabled"
 assert_contains "$OUT" "user-data network-config meta-data" "Imager's seed files removed"
-assert_contains "$OUT" "@/usr/local/lib/photo-frame/start.sh" "autostart line"
+assert_contains "$OUT" "@/usr/local/lib/slate-frame/start.sh" "autostart line"
 assert_contains "$OUT" "raspi-config nonint do_wayland W1" "X11 selected"
 assert_contains "$OUT" "hostnamectl set-hostname photoframe" "hostname"
 assert_contains "$OUT" "tailscale set --operator=frame" "tailscale operator"
 assert_contains "$OUT" "PasswordAuthentication no" "sshd key-only"
 # sshd keeps the first value it reads: our drop-in must sort before cloud-init's 50-cloud-init.conf.
-assert_contains "$OUT" "/etc/ssh/sshd_config.d/00-photo-frame.conf" "sshd drop-in sorts first"
-assert_contains "$OUT" "rm -f /etc/ssh/sshd_config.d/photo-frame.conf" "old drop-in name removed"
+assert_contains "$OUT" "/etc/ssh/sshd_config.d/00-slate-frame.conf" "sshd drop-in sorts first"
 assert_contains "$OUT" "/data/releases (root:root 0755)" "releases ownership"
 assert_contains "$OUT" "/data/uploads (frame:frame 0755)" "uploads ownership"
 assert_contains "$OUT" "/data/data (frame:frame 0755)" "data ownership"
-assert_contains "$OUT" "api.github.com/repos/dbanksdesign/rpi-frame/releases/latest" "latest release lookup"
+assert_contains "$OUT" "api.github.com/repos/phthalo-dev/slate-frame/releases/latest" "latest release lookup"
 assert_contains "$OUT" "LABEL=FRAMEDATA /data ext4" "fstab by label"
 assert_contains "$OUT" "nodesource" "NodeSource repo"
 assert_contains "$OUT" "deb.nodesource.com/node_26.x nodistro main" "NodeSource Node 26 repo"
@@ -130,7 +129,6 @@ assert_contains "$OUT" "node --version is v26.x" "Node 26 check"
 assert_not_contains "$OUT" "node_20.x" "no Node 20 repo"
 assert_contains "$OUT" "pkgs.tailscale.com/stable/debian" "Tailscale repo"
 assert_not_contains "$OUT" "djb" "no hard-coded djb"
-assert_not_contains "$OUT" "photo-frame-display.service (root" "does not install the retired display unit"
 assert_not_contains "$OUT" "| bash" "no curl | bash"
 assert_not_contains "$OUT" "| sh" "no curl | sh"
 
@@ -394,9 +392,9 @@ REASON="$(bash -c 'source "$1"; plan_root_grow 1056768 10362880 "$2" 2>&1 >/dev/
 assert_contains "$REASON" "2 GiB" "refusal says why"
 
 # ---- 7c. session detection and the LightDM drop-in ---------------------------
-LDM="$(sed "s/@XSESSION@/LXDE-pi-x/g" "$PI/templates/lightdm-50-photo-frame.conf")"
+LDM="$(sed "s/@XSESSION@/LXDE-pi-x/g" "$PI/templates/lightdm-50-slate-frame.conf")"
 assert_contains "$LDM" "autologin-session=LXDE-pi-x" "template renders the bookworm session"
-assert_eq "$(grep -c '@XSESSION@' "$PI/templates/lightdm-50-photo-frame.conf")" 2 "template has exactly two session placeholders"
+assert_eq "$(grep -c '@XSESSION@' "$PI/templates/lightdm-50-slate-frame.conf")" 2 "template has exactly two session placeholders"
 DET="$(bash -c 'source "$1"; detect_session; echo "$XSESSION $LXSESSION_NAME"' _ "$INSTALL")"
 if [[ -f /usr/share/xsessions/rpd-x.desktop || ! -f /usr/share/xsessions/LXDE-pi-x.desktop ]]; then
   assert_eq "$DET" "rpd-x rpd-x" "default session is rpd-x"
@@ -415,7 +413,7 @@ assert_contains "$(cat "$START")" '/data}/data/display.json' "start.sh reads the
 
 # ---- 8. unit files ------------------------------------------------------------
 UNITS="$PI/units"
-SERVER_UNIT="$UNITS/photo-frame-server.service"
+SERVER_UNIT="$UNITS/slate-frame-server.service"
 if [[ -f "$SERVER_UNIT" ]]; then ok; else bad "missing $SERVER_UNIT"; fi
 for line in "User=frame" "WorkingDirectory=/data/current" \
   "ExecStart=/usr/bin/node /data/current/dist/server/index.js" \
@@ -430,7 +428,6 @@ done
 if grep -qE '^Wants=.*network-online\.target' "$SERVER_UNIT"; then bad "server unit must not pull in network-online.target"; else ok; fi
 # xset (Display Off/On) needs the X cookie under /home/frame: never hide /home.
 if grep -qE '^ProtectHome=(yes|true|tmpfs)' "$SERVER_UNIT"; then bad "server unit hides /home (breaks xset)"; else ok; fi
-if [[ -e "$UNITS/photo-frame-display.service" ]]; then bad "retired photo-frame-display.service must not exist"; else ok; fi
 
 SERVICES=0
 for unit in "$UNITS"/*.service; do
@@ -461,7 +458,7 @@ else
   skip "systemd-analyze not installed; syntax sanity check only"
 fi
 
-POLKIT="$PI/polkit/50-photo-frame-networkmanager.rules"
+POLKIT="$PI/polkit/50-slate-frame-networkmanager.rules"
 if [[ -f "$POLKIT" ]]; then ok; else bad "missing polkit rule"; fi
 if command -v node > /dev/null 2>&1; then
   if node -e 'new Function(require("fs").readFileSync(process.argv[1], "utf8"))' "$POLKIT" 2> /dev/null; then ok; else bad "polkit rule is not valid JavaScript"; fi
@@ -520,18 +517,18 @@ scl "overlayroot=tmpfs:recurse=0 console=tty1 root=PARTUUID=ab-02 rootwait"
 assert_eq "$RC" 0 "cmdline rewrite exit"
 assert_eq "$(cat "$CMD/cmdline.txt")" "overlayroot=tmpfs:recurse=0 console=tty1 root=PARTUUID=ab-02 rootwait
 # second line kept" "cmdline first line replaced, other lines kept"
-assert_eq "$(cat "$CMD/cmdline.txt.photo-frame.orig" 2> /dev/null)" "console=tty1 root=PARTUUID=ab-02 rootwait
+assert_eq "$(cat "$CMD/cmdline.txt.slate-frame.orig" 2> /dev/null)" "console=tty1 root=PARTUUID=ab-02 rootwait
 # second line kept" "original cmdline backed up before the first rewrite"
 scl "console=tty1 root=PARTUUID=ab-02 rootwait"
 assert_eq "$RC" 0 "second cmdline rewrite exit"
-assert_eq "$(head -n 1 "$CMD/cmdline.txt.photo-frame.orig")" "console=tty1 root=PARTUUID=ab-02 rootwait" "backup is never overwritten"
+assert_eq "$(head -n 1 "$CMD/cmdline.txt.slate-frame.orig")" "console=tty1 root=PARTUUID=ab-02 rootwait" "backup is never overwritten"
 before_cmd="$(cat "$CMD/cmdline.txt")"
 for badline in "" "   " "overlayroot=tmpfs:recurse=0 console=tty1 rootwait" "noroot=PARTUUID=ab-02"; do
   scl "$badline"
   if [[ "$RC" -ne 0 ]]; then ok; else bad "cmdline rewrite must refuse [$badline]"; fi
   assert_eq "$(cat "$CMD/cmdline.txt")" "$before_cmd" "refused cmdline rewrite leaves the file alone [$badline]"
 done
-assert_eq "$(find "$CMD" -name '*.photo-frame-new' | wc -l | tr -d ' ')" 0 "no staged cmdline file left behind"
+assert_eq "$(find "$CMD" -name '*.slate-frame-new' | wc -l | tr -d ' ')" 0 "no staged cmdline file left behind"
 # both boot-file writers go through boot_write, which syncs before and after the rename
 if sed -n '/^boot_write() {/,/^}/p' "$INSTALL" | grep -c -w sync | grep -qx 2; then ok; else bad "boot_write syncs before and after the rename"; fi
 if sed -n '/^set_cmdline_first_line() {/,/^}/p' "$INSTALL" | grep -qw boot_write; then ok; else bad "set_cmdline_first_line syncs the boot partition (boot_write)"; fi
@@ -544,7 +541,7 @@ assert_not_contains "$OUT" "ok: " "--writable with a missing cmdline.txt reports
 assert_contains "$OUT" "cmdline" "--writable missing-file message names the file"
 
 # ---- 8c. follow-up: the .orig backup is the pre-overlay line ---------------------
-# backup_cmdline <file> must leave <file>.photo-frame.orig with a bootable line
+# backup_cmdline <file> must leave <file>.slate-frame.orig with a bootable line
 # and NO overlayroot= token (its purpose: boot writable with the overlay off).
 PI_LINE='console=serial0,115200 console=tty1 root=PARTUUID=ab12cd34-02 rootfstype=ext4 fsck.repair=yes rootwait cfg80211.ieee80211_regdom=GB'
 BK="$ROOT/bk"
@@ -555,7 +552,7 @@ bkp() { # [findmnt options]: runs backup_cmdline on $BK/cmdline.txt; run() only 
     backup_cmdline "$B/cmdline.txt"' _ "$INSTALL" "$BK" "${1:-}" 2>&1)"
   RC=$?
 }
-orig_of() { cat "$BK/cmdline.txt.photo-frame.orig" 2> /dev/null; }
+orig_of() { cat "$BK/cmdline.txt.slate-frame.orig" 2> /dev/null; }
 for variant in "overlayroot=tmpfs $PI_LINE" "overlayroot=tmpfs:recurse=0 $PI_LINE" \
   "console=serial0,115200 overlayroot=tmpfs:recurse=0 console=tty1 root=PARTUUID=ab12cd34-02 rootfstype=ext4 fsck.repair=yes rootwait cfg80211.ieee80211_regdom=GB" "$PI_LINE"; do
   bk_reset "$variant"
@@ -563,7 +560,7 @@ for variant in "overlayroot=tmpfs $PI_LINE" "overlayroot=tmpfs:recurse=0 $PI_LIN
   assert_eq "$RC" 0 "backup exit [$variant]"
   assert_eq "$(orig_of)" "$PI_LINE" "backup is the line without any overlayroot token [$variant]"
   assert_eq "$(cat "$BK/cmdline.txt")" "$variant" "backup leaves cmdline.txt alone [$variant]"
-  if [[ -e "$BK/cmdline.txt.photo-frame.orig.old" ]]; then bad "no .orig.old for a first backup [$variant]"; else ok; fi
+  if [[ -e "$BK/cmdline.txt.slate-frame.orig.old" ]]; then bad "no .orig.old for a first backup [$variant]"; else ok; fi
 done
 # other lines are kept, as in the live file
 bk_reset "overlayroot=tmpfs $PI_LINE"
@@ -573,44 +570,44 @@ assert_eq "$(orig_of)" "$PI_LINE
 # second line kept" "backup keeps the other lines"
 # a clean existing backup is never touched
 bk_reset "overlayroot=tmpfs:recurse=0 $PI_LINE"
-printf 'console=tty1 root=PARTUUID=0ld-02 rootwait\n' > "$BK/cmdline.txt.photo-frame.orig"
+printf 'console=tty1 root=PARTUUID=0ld-02 rootwait\n' > "$BK/cmdline.txt.slate-frame.orig"
 bkp
 assert_eq "$RC" 0 "clean existing backup: exit"
 assert_eq "$(orig_of)" "console=tty1 root=PARTUUID=0ld-02 rootwait" "clean existing backup left alone"
-if [[ -e "$BK/cmdline.txt.photo-frame.orig.old" ]]; then bad "clean backup: no .orig.old"; else ok; fi
+if [[ -e "$BK/cmdline.txt.slate-frame.orig.old" ]]; then bad "clean backup: no .orig.old"; else ok; fi
 # a polluted backup (written by the previous installer, after raspi-config) is
 # replaced by its own stripped line; the old file is kept once as .orig.old
 bk_reset "overlayroot=tmpfs:recurse=0 $PI_LINE"
-printf 'overlayroot=tmpfs console=tty1 root=PARTUUID=0ld-02 rootwait\n# kept\n' > "$BK/cmdline.txt.photo-frame.orig"
+printf 'overlayroot=tmpfs console=tty1 root=PARTUUID=0ld-02 rootwait\n# kept\n' > "$BK/cmdline.txt.slate-frame.orig"
 bkp
 assert_eq "$RC" 0 "polluted backup: exit"
 assert_eq "$(orig_of)" "console=tty1 root=PARTUUID=0ld-02 rootwait
 # kept" "polluted backup replaced by its own line without the token"
-assert_eq "$(cat "$BK/cmdline.txt.photo-frame.orig.old" 2> /dev/null)" "overlayroot=tmpfs console=tty1 root=PARTUUID=0ld-02 rootwait
+assert_eq "$(cat "$BK/cmdline.txt.slate-frame.orig.old" 2> /dev/null)" "overlayroot=tmpfs console=tty1 root=PARTUUID=0ld-02 rootwait
 # kept" "polluted backup kept as .orig.old"
-assert_contains "$OUT" "photo-frame.orig" "polluted backup: the run says what it did"
+assert_contains "$OUT" "slate-frame.orig" "polluted backup: the run says what it did"
 bkp
 assert_eq "$RC" 0 "polluted backup, second run: exit"
 assert_eq "$(orig_of)" "console=tty1 root=PARTUUID=0ld-02 rootwait
 # kept" "second run: backup unchanged"
-assert_eq "$(cat "$BK/cmdline.txt.photo-frame.orig.old" 2> /dev/null)" "overlayroot=tmpfs console=tty1 root=PARTUUID=0ld-02 rootwait
+assert_eq "$(cat "$BK/cmdline.txt.slate-frame.orig.old" 2> /dev/null)" "overlayroot=tmpfs console=tty1 root=PARTUUID=0ld-02 rootwait
 # kept" "second run: .orig.old unchanged"
-assert_eq "$(find "$BK" -name '*.photo-frame-new' | wc -l | tr -d ' ')" 0 "no staged backup file left behind"
+assert_eq "$(find "$BK" -name '*.slate-frame-new' | wc -l | tr -d ' ')" 0 "no staged backup file left behind"
 # refusals: nonzero, nothing changed
 for badline in "" "   " "overlayroot=tmpfs" "overlayroot=tmpfs:recurse=0 console=tty1 rootwait"; do
   bk_reset "$badline"
   bkp
   if [[ "$RC" -ne 0 ]]; then ok; else bad "backup must refuse [$badline]"; fi
-  if [[ -e "$BK/cmdline.txt.photo-frame.orig" ]]; then bad "refused backup must not create .orig [$badline]"; else ok; fi
+  if [[ -e "$BK/cmdline.txt.slate-frame.orig" ]]; then bad "refused backup must not create .orig [$badline]"; else ok; fi
   assert_eq "$(cat "$BK/cmdline.txt")" "$badline" "refused backup leaves cmdline.txt alone [$badline]"
   assert_not_contains "$OUT" "RUN mount" "refused backup does not remount [$badline]"
 done
 bk_reset "overlayroot=tmpfs:recurse=0 $PI_LINE"
-printf 'overlayroot=tmpfs console=tty1 rootwait\n' > "$BK/cmdline.txt.photo-frame.orig"
+printf 'overlayroot=tmpfs console=tty1 rootwait\n' > "$BK/cmdline.txt.slate-frame.orig"
 bkp
 if [[ "$RC" -ne 0 ]]; then ok; else bad "backup must refuse a polluted .orig without root="; fi
 assert_eq "$(orig_of)" "overlayroot=tmpfs console=tty1 rootwait" "refused: polluted .orig unchanged"
-if [[ -e "$BK/cmdline.txt.photo-frame.orig.old" ]]; then bad "refused: no .orig.old"; else ok; fi
+if [[ -e "$BK/cmdline.txt.slate-frame.orig.old" ]]; then bad "refused: no .orig.old"; else ok; fi
 bk_reset "$PI_LINE"
 rm -f "$BK/cmdline.txt"
 bkp
@@ -628,7 +625,7 @@ if sed -n '/^set_cmdline_first_line() {/,/^}/p' "$INSTALL" | grep -qw backup_cmd
 # the rewrite helper also cleans a polluted backup (e.g. --writable on a frame
 # installed by the previous version)
 bk_reset "overlayroot=tmpfs:recurse=0 $PI_LINE"
-printf 'overlayroot=tmpfs %s\n' "$PI_LINE" > "$BK/cmdline.txt.photo-frame.orig"
+printf 'overlayroot=tmpfs %s\n' "$PI_LINE" > "$BK/cmdline.txt.slate-frame.orig"
 OUT="$(bash -c 'source "$1"; B=$2; as_root() { "$@"; }; run() { "$@"; }; boot_dir() { printf "%s\n" "$B"; }; findmnt() { return 1; }
   set_cmdline_first_line "$B/cmdline.txt" "$3"' _ "$INSTALL" "$BK" "$PI_LINE" 2>&1)"
 assert_eq "$?" 0 "rewrite with a polluted backup: exit"
@@ -644,8 +641,8 @@ cat > "$RC_STUB/raspi-config" << 'STUB'
 #!/usr/bin/env bash
 f="$STUB_BOOT/cmdline.txt"
 state=absent
-if [[ -e "$f.photo-frame.orig" ]]; then
-  if grep -q 'overlayroot=' "$f.photo-frame.orig"; then state=polluted; else state=clean; fi
+if [[ -e "$f.slate-frame.orig" ]]; then
+  if grep -q 'overlayroot=' "$f.slate-frame.orig"; then state=polluted; else state=clean; fi
 fi
 printf '%s orig=%s\n' "$2" "$state" >> "$STUB_LOG"
 if [[ "$2" == enable_overlayfs ]]; then
@@ -670,7 +667,7 @@ assert_eq "$(orig_of)" "$PI_LINE" "backup holds the pre-overlay line"
 assert_eq "$(cat "$BK/cmdline.txt")" "overlayroot=tmpfs:recurse=0 $PI_LINE" "cmdline ends with exactly the recurse=0 token"
 assert_contains "$OUT" "ok: the overlay filesystem" "real step_overlay reports success"
 # re-run on an already-overlaid frame whose backup came from the previous version
-printf 'overlayroot=tmpfs %s\n' "$PI_LINE" > "$BK/cmdline.txt.photo-frame.orig"
+printf 'overlayroot=tmpfs %s\n' "$PI_LINE" > "$BK/cmdline.txt.slate-frame.orig"
 step_overlay_real
 assert_eq "$RC" 0 "real step_overlay re-run exit"
 assert_eq "$(head -n 1 "$ROOT/rc.log")" "enable_bootro orig=clean" "re-run: polluted backup cleaned before raspi-config"
@@ -685,7 +682,7 @@ assert_eq "$(cat "$BK/cmdline.txt")" "overlayroot=tmpfs console=tty1 rootwait" "
 # dry run: the backup step is listed before raspi-config's overlay commands
 run_install --dry-run --owner-key "$FIX/owner.pub"
 S14="$(printf '%s\n' "$OUT" | sed -n '/^\[14\/14\]/,$p')"
-L_BK="$(printf '%s\n' "$S14" | grep -n 'photo-frame.orig' | head -n 1 | cut -d: -f1)"
+L_BK="$(printf '%s\n' "$S14" | grep -n 'slate-frame.orig' | head -n 1 | cut -d: -f1)"
 L_BRO="$(printf '%s\n' "$S14" | grep -n 'raspi-config nonint enable_bootro' | head -n 1 | cut -d: -f1)"
 L_EOV="$(printf '%s\n' "$S14" | grep -n 'raspi-config nonint enable_overlayfs' | head -n 1 | cut -d: -f1)"
 if [[ -n "$L_BK" && -n "$L_BRO" && -n "$L_EOV" && "$L_BK" -lt "$L_BRO" && "$L_BK" -lt "$L_EOV" ]]; then ok; else
@@ -720,8 +717,8 @@ done
 # ---- 8c. Tailscale operator helper (ExecStartPre=+-, root) ------------------------
 OPH="$PI/units/tailscale-operator.sh"
 if [[ -f "$OPH" && -x "$OPH" ]]; then ok; else bad "missing or non-executable $OPH"; fi
-assert_contains "$FIRST" "install pi/units/tailscale-operator.sh -> /usr/local/lib/photo-frame/tailscale-operator.sh (root:root 0755)" "installer installs the operator helper"
-if grep -qxF "ExecStartPre=+-/usr/local/lib/photo-frame/tailscale-operator.sh" "$SERVER_UNIT"; then ok; else bad "server unit re-asserts the Tailscale operator before every start"; fi
+assert_contains "$FIRST" "install pi/units/tailscale-operator.sh -> /usr/local/lib/slate-frame/tailscale-operator.sh (root:root 0755)" "installer installs the operator helper"
+if grep -qxF "ExecStartPre=+-/usr/local/lib/slate-frame/tailscale-operator.sh" "$SERVER_UNIT"; then ok; else bad "server unit re-asserts the Tailscale operator before every start"; fi
 OPB="$ROOT/opbin"
 mkdir -p "$OPB"
 # stub tailscale: fails until $OP_STATE/fails is down to 0, records argv

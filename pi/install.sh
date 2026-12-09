@@ -28,16 +28,16 @@ set -euo pipefail
 if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 # ---- constants ---------------------------------------------------------------
-REPO_SLUG="dbanksdesign/rpi-frame"
+REPO_SLUG="phthalo-dev/slate-frame"
 LATEST_URL="https://api.github.com/repos/$REPO_SLUG/releases/latest"
 FRAME_USER="frame"
 FRAME_GROUPS="video audio input render netdev"
 DATA="/data"
 DATA_LABEL="FRAMEDATA"
-LIB_DIR="/usr/local/lib/photo-frame"
+LIB_DIR="/usr/local/lib/slate-frame"
 UPDATER="/usr/local/sbin/frame-update"
-SUDOERS_FILE="/etc/sudoers.d/photo-frame-update"
-SERVER_UNIT="photo-frame-server.service"
+SUDOERS_FILE="/etc/sudoers.d/slate-frame-update"
+SERVER_UNIT="slate-frame-server.service"
 # The X11 desktop session: trixie (and late bookworm) call it rpd-x, launched
 # as "lxsession -s rpd-x"; early bookworm called it LXDE-pi-x ("-s LXDE-pi").
 # detect_session picks the one this image has.
@@ -75,7 +75,7 @@ WRITABLE=0
 NAME="photoframe"
 DATA_PART="auto"
 RELEASE_DIR=""
-RELEASE_SRC=""   # directory that holds frame-<tag>.tar.gz(.sha256)
+RELEASE_SRC=""   # directory that holds slate-frame-<tag>.tar.gz(.sha256)
 TAG=""
 OWNER_KEY_ARG=""
 OWNER_KEY=""     # normalised "type blob [comment]"
@@ -131,8 +131,8 @@ show_content() { sed 's/^/      | /'; }
 # install_tmp <tmp> <dest> <mode> <owner:group>: atomic install of a temp file.
 install_tmp() {
   local tmp=$1 dest=$2 mode=$3 owner=$4
-  as_root install -m "$mode" -o "${owner%%:*}" -g "${owner##*:}" "$tmp" "$dest.photo-frame-new"
-  as_root mv -f "$dest.photo-frame-new" "$dest"
+  as_root install -m "$mode" -o "${owner%%:*}" -g "${owner##*:}" "$tmp" "$dest.slate-frame-new"
+  as_root mv -f "$dest.slate-frame-new" "$dest"
 }
 
 # write_file <dest> <mode> <owner:group>: content on stdin (always ends with
@@ -174,7 +174,7 @@ fstab_ensure() {
   local mnt=$1 line=$2 tmp
   printf '    fstab: %s\n' "$line"
   if [[ $DRY -eq 1 ]]; then return 0; fi
-  if [[ ! -e /etc/fstab.photo-frame.orig ]]; then as_root cp -p /etc/fstab /etc/fstab.photo-frame.orig; fi
+  if [[ ! -e /etc/fstab.slate-frame.orig ]]; then as_root cp -p /etc/fstab /etc/fstab.slate-frame.orig; fi
   tmp="$(mktemp)"
   awk -v mnt="$mnt" '/^[[:space:]]*#/ || NF < 2 || $2 != mnt { print }' /etc/fstab > "$tmp"
   printf '%s\n' "$line" >> "$tmp"
@@ -188,7 +188,7 @@ fstab_ensure() {
 sudoers_text() {
   cat << EOF
 # Installed by pi/install.sh -- overwritten on every run; do not edit.
-# The photo-frame server (user ${FRAME_USER}) may start exactly one root command:
+# The slate-frame server (user ${FRAME_USER}) may start exactly one root command:
 # the updater, as a detached transient unit (server/update/updateService.ts
 # runs: sudo -n systemd-run --collect --unit=frame-update ${UPDATER} <tag>).
 #
@@ -391,7 +391,7 @@ Usage: ./pi/install.sh --owner-key <file-or-key> [options]
                            <device>: use that partition; none: plain /data directory
   --tag vX.Y.Z             release to install (default: latest published release)
   --release-dir <dir>      install the release from a local directory (needs --tag);
-                           holds frame-<tag>.tar.gz + .sha256, directly or in <tag>/
+                           holds slate-frame-<tag>.tar.gz + .sha256, directly or in <tag>/
   --writable               maintenance mode: disable the read-only overlay filesystem
   --dry-run                print the plan; change nothing (no root needed)
   -h, --help               this help
@@ -472,12 +472,12 @@ validate_args() {
     if [[ -z "$TAG" ]]; then usage_error "--release-dir needs --tag vX.Y.Z"; fi
     if [[ ! -d "$RELEASE_DIR" ]]; then usage_error "--release-dir: not a directory: $RELEASE_DIR"; fi
     RELEASE_DIR="$(cd "$RELEASE_DIR" && pwd)"
-    if [[ -f "$RELEASE_DIR/$TAG/frame-$TAG.tar.gz" && -f "$RELEASE_DIR/$TAG/frame-$TAG.tar.gz.sha256" ]]; then
+    if [[ -f "$RELEASE_DIR/$TAG/slate-frame-$TAG.tar.gz" && -f "$RELEASE_DIR/$TAG/slate-frame-$TAG.tar.gz.sha256" ]]; then
       RELEASE_SRC="$RELEASE_DIR/$TAG"
-    elif [[ -f "$RELEASE_DIR/frame-$TAG.tar.gz" && -f "$RELEASE_DIR/frame-$TAG.tar.gz.sha256" ]]; then
+    elif [[ -f "$RELEASE_DIR/slate-frame-$TAG.tar.gz" && -f "$RELEASE_DIR/slate-frame-$TAG.tar.gz.sha256" ]]; then
       RELEASE_SRC="$RELEASE_DIR"
     else
-      usage_error "--release-dir must contain frame-$TAG.tar.gz and frame-$TAG.tar.gz.sha256 (directly or in $TAG/)"
+      usage_error "--release-dir must contain slate-frame-$TAG.tar.gz and slate-frame-$TAG.tar.gz.sha256 (directly or in $TAG/)"
     fi
   fi
 }
@@ -602,7 +602,7 @@ step_packages() {
   # (key fingerprint pinned above, plus an apt pin so Debian's nodejs never wins).
   apt_repo nodesource "$NODESOURCE_KEY_URL" "$NODESOURCE_FPR" "$NODESOURCE_KEYRING" 1 \
     "deb [signed-by=$NODESOURCE_KEYRING] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main"
-  write_file /etc/apt/preferences.d/photo-frame-nodejs 0644 root:root << EOF
+  write_file /etc/apt/preferences.d/slate-frame-nodejs 0644 root:root << EOF
 Package: nodejs
 Pin: origin deb.nodesource.com
 Pin-Priority: 600
@@ -990,7 +990,7 @@ swap_zram_only() {
     return 0
   fi
   ensure_dir /etc/rpi/swap.conf.d 0755 root:root
-  write_file /etc/rpi/swap.conf.d/photo-frame.conf 0644 root:root << 'EOF'
+  write_file /etc/rpi/swap.conf.d/slate-frame.conf 0644 root:root << 'EOF'
 # Installed by pi/install.sh. The root filesystem is a read-only overlay, so a
 # swap file on it would live in RAM; use compressed RAM swap (zram) only.
 [Main]
@@ -1053,7 +1053,7 @@ step_persistence() {
   fi
   if [[ $DRY -eq 1 || -f /lib/systemd/system/fake-hwclock.service ]]; then
     ensure_dir /etc/systemd/system/fake-hwclock.service.d 0755 root:root
-    copy_file "$HERE/templates/fake-hwclock-photo-frame.conf" /etc/systemd/system/fake-hwclock.service.d/photo-frame.conf 0644 root:root
+    copy_file "$HERE/templates/fake-hwclock-slate-frame.conf" /etc/systemd/system/fake-hwclock.service.d/slate-frame.conf 0644 root:root
   fi
   say "power log: $DATA/log/power-log.csv (directory from step 5)"
 }
@@ -1085,13 +1085,13 @@ step_updater() {
   tmp="$(mktemp)"
   printf '%s\n' "$content" > "$tmp"
   # A name with a '.' is ignored by #includedir, so the staged file is inert.
-  as_root install -m 0440 -o root -g root "$tmp" "$SUDOERS_FILE.photo-frame-new"
+  as_root install -m 0440 -o root -g root "$tmp" "$SUDOERS_FILE.slate-frame-new"
   rm -f "$tmp"
-  if ! as_root visudo -cf "$SUDOERS_FILE.photo-frame-new"; then
-    as_root rm -f "$SUDOERS_FILE.photo-frame-new"
+  if ! as_root visudo -cf "$SUDOERS_FILE.slate-frame-new"; then
+    as_root rm -f "$SUDOERS_FILE.slate-frame-new"
     die "the generated sudoers file failed visudo -cf; nothing was installed"
   fi
-  as_root mv -f "$SUDOERS_FILE.photo-frame-new" "$SUDOERS_FILE"
+  as_root mv -f "$SUDOERS_FILE.slate-frame-new" "$SUDOERS_FILE"
   if ! as_root visudo -c > /dev/null; then
     as_root rm -f "$SUDOERS_FILE"
     die "sudo configuration invalid after installing $SUDOERS_FILE; removed it"
@@ -1110,11 +1110,6 @@ step_units() {
   copy_file "$HERE/units/power-log.service" /etc/systemd/system/power-log.service 0644 root:root
   ensure_dir /etc/systemd/system.conf.d 0755 root:root
   copy_file "$HERE/watchdog.conf" /etc/systemd/system.conf.d/watchdog.conf 0644 root:root
-  # The earlier display service is retired (lxsession launches start.sh).
-  if [[ $DRY -eq 1 ]] || systemctl list-unit-files photo-frame-display.service 2> /dev/null | grep photo-frame-display > /dev/null; then
-    [[ $DRY -eq 1 ]] && say "(if the retired photo-frame-display.service exists)"
-    run systemctl disable --now photo-frame-display.service
-  fi
   run systemctl daemon-reload
   run systemctl daemon-reexec
   # Started by frame-update in step 13 (there is no release yet on a first run).
@@ -1127,10 +1122,10 @@ step_network() {
   step 9 "NetworkManager captive portal and permissions"
   if [[ $SKIP_TO_OVERLAY -eq 1 ]]; then skipped; return 0; fi
   ensure_dir /etc/NetworkManager/dnsmasq-shared.d 0755 root:root
-  copy_file "$HERE/templates/photo-frame-captive.conf" /etc/NetworkManager/dnsmasq-shared.d/photo-frame-captive.conf 0644 root:root show
+  copy_file "$HERE/templates/slate-frame-captive.conf" /etc/NetworkManager/dnsmasq-shared.d/slate-frame-captive.conf 0644 root:root show
   # netdev alone is not enough for a service outside a login session; see the rule.
   ensure_dir /etc/polkit-1/rules.d 0755 root:root
-  copy_file "$HERE/polkit/50-photo-frame-networkmanager.rules" /etc/polkit-1/rules.d/50-photo-frame-networkmanager.rules 0644 root:root
+  copy_file "$HERE/polkit/50-slate-frame-networkmanager.rules" /etc/polkit-1/rules.d/50-slate-frame-networkmanager.rules 0644 root:root
 }
 
 # ---- step 10: SSH ------------------------------------------------------------
@@ -1172,14 +1167,11 @@ step_ssh() {
   # sshd keeps the FIRST value it reads and reads sshd_config.d/*.conf in name
   # order, so the drop-in must sort first: Imager's cloud-init leaves
   # 50-cloud-init.conf with "PasswordAuthentication yes" on trixie.
-  local dropin=/etc/ssh/sshd_config.d/00-photo-frame.conf old=/etc/ssh/sshd_config.d/photo-frame.conf
-  copy_file "$HERE/templates/sshd-photo-frame.conf" "$dropin" 0644 root:root show
+  local dropin=/etc/ssh/sshd_config.d/00-slate-frame.conf
+  copy_file "$HERE/templates/sshd-slate-frame.conf" "$dropin" 0644 root:root show
   if [[ $DRY -eq 1 ]]; then
-    say "(if an older installer left $old: remove it)"
-    run rm -f "$old"
     say "\$ sshd -t (on failure: remove the file and abort)"
   else
-    if [[ -e "$old" ]]; then run rm -f "$old"; fi
     if ! as_root sshd -t; then
       as_root rm -f "$dropin"
       die "sshd rejected the configuration; removed $dropin"
@@ -1205,9 +1197,9 @@ step_kiosk() {
     run sed -i -e 's/^autologin-user=.*/#autologin-user=/' /etc/lightdm/lightdm.conf
   fi
   ensure_dir /etc/lightdm/lightdm.conf.d 0755 root:root
-  printf '    install pi/templates/lightdm-50-photo-frame.conf (session %s) ->\n' "$XSESSION"
-  sed "s/@XSESSION@/$XSESSION/g" "$HERE/templates/lightdm-50-photo-frame.conf" \
-    | write_file /etc/lightdm/lightdm.conf.d/50-photo-frame.conf 0644 root:root
+  printf '    install pi/templates/lightdm-50-slate-frame.conf (session %s) ->\n' "$XSESSION"
+  sed "s/@XSESSION@/$XSESSION/g" "$HERE/templates/lightdm-50-slate-frame.conf" \
+    | write_file /etc/lightdm/lightdm.conf.d/50-slate-frame.conf 0644 root:root
   ensure_dir "$LIB_DIR" 0755 root:root
   copy_file "$REPO/start.sh" "$LIB_DIR/start.sh" 0755 root:root
   # lxsession reads ~/.config/lxsession/<name>/autostart INSTEAD of the system
@@ -1311,12 +1303,12 @@ step_release() {
   fi
   [[ $DRY -eq 1 ]] && say "(skipped if $tag is already installed and the server is healthy)"
   if [[ -n "$RELEASE_SRC" ]]; then
-    # frame-update fetches <base>/<tag>/frame-<tag>.tar.gz: link the local dir in.
+    # frame-update fetches <base>/<tag>/slate-frame-<tag>.tar.gz: link the local dir in.
     if [[ $DRY -eq 1 ]]; then
       stage="<temp dir>"
       say "stage: $stage/$tag -> $RELEASE_SRC"
     else
-      stage="$(as_root mktemp -d /tmp/photo-frame-release.XXXXXX)"
+      stage="$(as_root mktemp -d /tmp/slate-frame-release.XXXXXX)"
       run ln -s "$RELEASE_SRC" "$stage/$tag"
     fi
     base_env=("FRAME_RELEASE_BASE_URL=file://$stage")
@@ -1384,21 +1376,21 @@ boot_rw_end() {
 # boot_write <src> <dest>: stage <src> next to <dest>, sync, rename into place,
 # sync (the boot partition is vfat: no chown/chmod/cp -p).
 boot_write() {
-  as_root cp "$1" "$2.photo-frame-new"
+  as_root cp "$1" "$2.slate-frame-new"
   as_root sync
-  as_root mv -f "$2.photo-frame-new" "$2"
+  as_root mv -f "$2.slate-frame-new" "$2"
   as_root sync
 }
 
-# backup_cmdline <file>: make sure <file>.photo-frame.orig exists and holds a
+# backup_cmdline <file>: make sure <file>.slate-frame.orig exists and holds a
 # line that boots the Pi writable, i.e. with the overlay OFF: the current line
 # with every overlayroot=tmpfs[:...] token removed (other lines kept). A clean
 # existing backup is never touched. A backup that still has a token (the
 # previous installer took it after raspi-config had added one) is replaced by
-# its own line without the token, and kept once as <file>.photo-frame.orig.old.
+# its own line without the token, and kept once as <file>.slate-frame.orig.old.
 # Refuses (dies, nothing changed) if the result would be blank or lack root=.
 backup_cmdline() {
-  local file=$1 orig="$1.photo-frame.orig" src cur line tmp bdir
+  local file=$1 orig="$1.slate-frame.orig" src cur line tmp bdir
   [[ -f "$file" ]] || die "$file does not exist; not touching the boot configuration"
   src="$file"
   if [[ -e "$orig" ]]; then
@@ -1432,7 +1424,7 @@ backup_cmdline() {
 # firmware reads), keep any others; temporarily remounts the boot partition
 # rw if it is mounted ro. This is the one write that can stop the Pi from
 # booting, so: the line must pass cmdline_line_ok, backup_cmdline keeps
-# <file>.photo-frame.orig (no overlay token, never overwritten once clean),
+# <file>.slate-frame.orig (no overlay token, never overwritten once clean),
 # and the new file is staged, renamed into place and synced (boot_write).
 set_cmdline_first_line() {
   local file=$1 line=$2 tmp bdir
@@ -1488,7 +1480,7 @@ step_overlay() {
       return 0
     fi
     say "(only if $DATA is a separate mounted partition; otherwise it is NOT enabled)"
-    say "first back up /boot/firmware/cmdline.txt to cmdline.txt.photo-frame.orig"
+    say "first back up /boot/firmware/cmdline.txt to cmdline.txt.slate-frame.orig"
     say "  without any overlayroot token (it boots writable with the overlay off; a clean"
     say "  backup is kept as is, one with a token is replaced and kept once as .orig.old)"
     say "(boot partition read-only: only if /etc/fstab does not already say so)"
@@ -1542,7 +1534,7 @@ main() {
   parse_args "$@"
   validate_args
   resolve_user
-  if [[ $DRY -eq 1 ]]; then printf 'photo-frame installer: dry run, no changes will be made\n'; fi
+  if [[ $DRY -eq 1 ]]; then printf 'slate-frame installer: dry run, no changes will be made\n'; fi
   step_preflight
   step_data_partition
   step_packages

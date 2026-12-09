@@ -1,7 +1,7 @@
 #!/bin/bash
 # Logs power/thermal state every 10s and syncs to disk, so the last lines
 # before a sudden power loss survive. Installed by pi/install.sh as
-# /usr/local/lib/photo-frame/power-log.sh (power-log.service).
+# /usr/local/lib/slate-frame/power-log.sh (power-log.service).
 # Output: /data/log/power-log.csv on the data partition (override: POWER_LOG).
 LOG="${POWER_LOG:-/data/log/power-log.csv}"
 mkdir -p "$(dirname "$LOG")"
