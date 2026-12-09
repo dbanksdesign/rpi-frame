@@ -4,7 +4,7 @@
 # .sha256, unpacks it to a root-owned place and runs its pi/install.sh.
 #
 #   curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/latest/download/bootstrap.sh
-#   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe [--dry-run] [...]
+#   bash bootstrap.sh --owner-key ~/owner.pub --name slateframe [--dry-run] [...]
 #
 # Every argument except --tag goes to pi/install.sh unchanged (see pi/README.md).
 # --tag vX.Y.Z picks the release; the default is the release this copy of

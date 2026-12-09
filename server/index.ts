@@ -98,7 +98,7 @@ if (fs.existsSync(indexPath)) {
   });
 }
 
-// Same app on port 80 so the admin page is at http://photoframe.local. The portal
+// Same app on port 80 so the admin page is at http://slateframe.local. The portal
 // middleware sits in front of it there and is inert unless the hotspot is up.
 // Binding 80 needs CAP_NET_BIND_SERVICE (granted by the unit); elsewhere keep serving on 3000.
 const portalApp = express();

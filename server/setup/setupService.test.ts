@@ -34,7 +34,7 @@ function setup(opts: { grace?: number; savedGrace?: number; noSavedGrace?: numbe
   } satisfies TailscaleClient;
   const lanFixture = { ip: '192.168.1.20' as string | undefined };
   const adminPort = { value: 80 as 80 | 3000 };
-  const hostFixture = { name: 'photoframe' };
+  const hostFixture = { name: 'slateframe' };
   const service = createSetupService({
     wifi,
     tailscale,
@@ -283,10 +283,10 @@ describe('setupService', () => {
     await s.tick(5000);
     expect(s.service.getState().phase).toBe('READY');
     expect(s.tailscale.startLogin).not.toHaveBeenCalled();
-    expect(s.service.getState().addresses).toEqual({ mdns: 'photoframe.local', lan: '192.168.1.20', adminPort: 80 });
+    expect(s.service.getState().addresses).toEqual({ mdns: 'slateframe.local', lan: '192.168.1.20', adminPort: 80 });
     s.f.tsLoggedIn = true; // connected later from the admin page
     await s.tick();
-    expect(s.service.getState().addresses).toEqual({ mdns: 'photoframe.local', tailnet: '100.1.2.3', lan: '192.168.1.20', adminPort: 80 });
+    expect(s.service.getState().addresses).toEqual({ mdns: 'slateframe.local', tailnet: '100.1.2.3', lan: '192.168.1.20', adminPort: 80 });
     s.service.stop();
   });
 
@@ -713,10 +713,10 @@ describe('setupService', () => {
     expect(s.service.getState().addresses.mdns).toBe('kitchen-frame.local');
     s.hostFixture.name = 'Kitchen-Frame.lan';
     expect(s.service.getState().addresses.mdns).toBe('kitchen-frame.local');
-    s.hostFixture.name = 'photoframe.local';
-    expect(s.service.getState().addresses.mdns).toBe('photoframe.local');
+    s.hostFixture.name = 'slateframe.local';
+    expect(s.service.getState().addresses.mdns).toBe('slateframe.local');
     s.hostFixture.name = '';
-    expect(s.service.getState().addresses.mdns).toBe('photoframe.local');
+    expect(s.service.getState().addresses.mdns).toBe('slateframe.local');
   });
 
   it('hasPolled() is false until the first poll has completed', async () => {
@@ -735,7 +735,7 @@ describe('setupService', () => {
 
   it('reports the current LAN address and admin port, recomputed on every getState', () => {
     const s = setup();
-    expect(s.service.getState().addresses).toEqual({ mdns: 'photoframe.local', lan: '192.168.1.20', adminPort: 80 });
+    expect(s.service.getState().addresses).toEqual({ mdns: 'slateframe.local', lan: '192.168.1.20', adminPort: 80 });
     s.lanFixture.ip = '192.168.1.99';
     s.adminPort.value = 3000;
     expect(s.service.getState().addresses).toMatchObject({ lan: '192.168.1.99', adminPort: 3000 });

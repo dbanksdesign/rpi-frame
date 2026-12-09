@@ -19,7 +19,7 @@ function fakeService(opts: { phase?: SetupPhase; hotspot?: boolean; polled?: boo
     stop: vi.fn(),
     isHotspotUp: vi.fn(() => opts.hotspot ?? false),
     hasPolled: vi.fn(() => opts.polled ?? true),
-    getState: vi.fn(() => ({ phase: opts.phase ?? 'READY', showOfflineBanner: false, addresses: { mdns: 'photoframe.local', adminPort: 80 } })),
+    getState: vi.fn(() => ({ phase: opts.phase ?? 'READY', showOfflineBanner: false, addresses: { mdns: 'slateframe.local', adminPort: 80 } })),
     scanNetworks: vi.fn(async () => [{ ssid: 'Home', signal: 80, secured: true }]),
     submitWifi: vi.fn(async () => {}),
   } as unknown as SetupService & { submitWifi: ReturnType<typeof vi.fn>; scanNetworks: ReturnType<typeof vi.fn> };
