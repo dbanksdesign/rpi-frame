@@ -31,8 +31,32 @@ in `vite.config.mts`.
   `pnpm-workspace.yaml` leaves it off. The release must still be built on arm64 Linux so those
   binaries match the Pi.
 
-## Releasing
+## CI/CD
 
-Push a `vX.Y.Z` tag. `.github/workflows/release.yml` runs `vp run ci` on an arm64 runner, builds the
-assets with `scripts/make-release.sh` and creates the GitHub release. Every frame installs the latest
-release, so publishing one ships it.
+Everything is in `.github/workflows/ci.yml`, as in the other phthalo-dev repos.
+
+- **Verify** is the status check to require on `main`. It runs `vp run ci`, the same command the
+  pre-push hook runs.
+- **Release** runs on `main` after Verify. It gets a token from the GitHub App (so the version PR
+  and its pushes trigger CI) and runs `changesets/action`: with pending changesets it opens or
+  updates the `chore: version packages` PR; once that PR merges, `changeset publish` tags `vX.Y.Z`
+  and the action pushes the tag. The package is private, so nothing goes to npm.
+- **Assets** runs after a release, on `ubuntu-24.04-arm` so `sharp` matches the Pi. It builds the
+  tarballs with `scripts/make-release.sh` and publishes the GitHub release (draft first, then
+  published, so a frame never sees a release without its files). `workflow_dispatch` with a `tag`
+  input runs it for an existing tag.
+
+### Releasing
+
+1. Add a changeset (`pnpm changeset`) to any PR that changes what runs on a frame. On 0.x a
+   breaking change, including one that needs the installer re-run, is a **minor**; never use
+   **major** (it would release 1.0.0). See `.changeset/README.md`.
+2. After merge, Release opens a `chore: version packages` PR. Verify runs on it.
+3. Merging it ships the release to every frame: the admin page's update check finds it.
+
+### Things that bite (CI)
+
+- Secrets `APP_CLIENT_ID` and `APP_PRIVATE_KEY` (the GitHub App) are org secrets.
+- The action makes no GitHub release itself (`create-github-releases: false`); Assets does, after
+  the tarballs are built.
+- `CHANGELOG.md` is written by `changeset version` and is not formatted by `vp fmt`.

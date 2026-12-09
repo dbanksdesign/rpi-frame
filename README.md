@@ -63,8 +63,9 @@ pnpm test:updater       # frame-update.sh
 pnpm test:release       # make-release.sh
 ```
 
-Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml); see
-"Publishing a release" in [`pi/README.md`](pi/README.md).
+Releases come from commits: add a changeset (`pnpm changeset`) to a PR, then merge the
+`chore: version packages` PR that CI opens. See "Publishing a release" in
+[`pi/README.md`](pi/README.md) and [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## License
 

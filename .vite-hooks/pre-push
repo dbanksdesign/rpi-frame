@@ -1,6 +1,22 @@
-# CI already runs this on the PR; release pushes tags and must not re-run it.
+# CI already runs this on the PR; the release job pushes tags and must not re-run it.
 if [ -n "$CI" ]; then
   exit 0
+fi
+
+branch=$(git symbolic-ref --short HEAD 2>/dev/null)
+
+# A branch that changes what runs on a frame needs a changeset (see .changeset/README.md).
+# Tooling, CI and docs don't.
+if [ "$branch" != "main" ]; then
+  changed_files=$(git diff --name-only origin/main...HEAD 2>/dev/null || true)
+  shipped=$(echo "$changed_files" | grep -Ev '(^\.github/|^\.vite-hooks/|^\.changeset/|^\.nvmrc$|^\.gitignore$|^AGENTS\.md$|^README\.md$|\.md$|^vite\.config\.mts$|^tsconfig[a-z.]*\.json$|^pnpm-lock\.yaml$|^pnpm-workspace\.yaml$|^package\.json$|^scripts/|\.test\.tsx?$|^pi/test/|^pi/updater/test/)' || true)
+  changesets=$(git diff --name-only origin/main...HEAD -- '.changeset/*.md' 2>/dev/null | grep -v 'README.md' || true)
+  if [ -n "$shipped" ] && [ -z "$changesets" ]; then
+    echo "❌ No changeset found for this branch, which changes:"
+    echo "$shipped" | sed 's/^/   /'
+    echo "   Run 'pnpm changeset' to add one before pushing."
+    exit 1
+  fi
 fi
 
 # Same command CI runs. `vp install` is skipped: dependencies are already installed locally.
