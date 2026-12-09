@@ -225,8 +225,15 @@ assert_contains "$OUT" "FRAME_DATA_DIR=/data /usr/local/sbin/frame-update v2.0.0
 SUDOERS="$(bash -c 'source "$1"; sudoers_text /usr/bin/systemd-run' _ "$INSTALL")"
 RULES="$(printf '%s\n' "$SUDOERS" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$')"
 assert_eq "$RULES" "frame ALL=(root) NOPASSWD: /usr/bin/systemd-run --collect --unit=frame-update /usr/local/sbin/frame-update v[0-9]*" "sudoers has exactly one rule"
-VISUDO="$(command -v visudo 2> /dev/null || { [[ -x /usr/sbin/visudo ]] && echo /usr/sbin/visudo; } || true)"
-if [[ -n "$VISUDO" ]]; then
+# The Pi runs Debian's classic sudo. Ubuntu 25.10+ makes `visudo` sudo-rs, which refuses
+# wildcards in command arguments (the rule above needs `v[0-9]*`); classic sudo is `visudo.ws` there.
+VISUDO=""
+for v in visudo.ws /usr/sbin/visudo.ws visudo /usr/sbin/visudo; do
+  if command -v "$v" > /dev/null 2>&1; then VISUDO="$(command -v "$v")"; break; fi
+done
+if [[ -n "$VISUDO" ]] && "$VISUDO" --version 2>&1 | grep -qi 'visudo-rs\|sudo-rs'; then
+  skip "only sudo-rs visudo installed; sudoers syntax not checked against classic sudo"
+elif [[ -n "$VISUDO" ]]; then
   printf '%s\n' "$SUDOERS" > "$ROOT/sudoers.test"
   if "$VISUDO" -cf "$ROOT/sudoers.test" > /dev/null 2>&1; then ok; else bad "visudo -cf rejects the sudoers text"; fi
 else
@@ -451,8 +458,10 @@ if [[ "$SERVICES" -ge 2 ]]; then ok; else bad "expected server and power-log uni
 
 if command -v systemd-analyze > /dev/null 2>&1; then
   # Works without systemd as PID 1. It exits 0 even for unknown keys, so any
-  # output counts as a failure -- except binaries that only exist on the Pi.
-  VERIFY="$(cd "$UNITS" || exit 1; systemd-analyze verify ./*.service 2>&1 | grep -v -E 'is not executable: No such file')"
+  # output counts as a failure -- except binaries that only exist on the Pi, and warnings
+  # about the host's own units, which verify loads too (e.g. CPUAccounting= on a CI runner).
+  VERIFY="$(cd "$UNITS" || exit 1; systemd-analyze verify ./*.service 2>&1 \
+    | grep -v -E 'is not executable: No such file|^/(usr/lib|lib|etc|run)/systemd/')"
   if [[ -z "$VERIFY" ]]; then ok; else bad "systemd-analyze verify: $VERIFY"; fi
 else
   skip "systemd-analyze not installed; syntax sanity check only"
