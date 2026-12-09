@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vite-plus/test';
 import express from 'express';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
@@ -19,10 +19,17 @@ function fakeService(opts: { phase?: SetupPhase; hotspot?: boolean; polled?: boo
     stop: vi.fn(),
     isHotspotUp: vi.fn(() => opts.hotspot ?? false),
     hasPolled: vi.fn(() => opts.polled ?? true),
-    getState: vi.fn(() => ({ phase: opts.phase ?? 'READY', showOfflineBanner: false, addresses: { mdns: 'slateframe.local', adminPort: 80 } })),
+    getState: vi.fn(() => ({
+      phase: opts.phase ?? 'READY',
+      showOfflineBanner: false,
+      addresses: { mdns: 'slateframe.local', adminPort: 80 },
+    })),
     scanNetworks: vi.fn(async () => [{ ssid: 'Home', signal: 80, secured: true }]),
     submitWifi: vi.fn(async () => {}),
-  } as unknown as SetupService & { submitWifi: ReturnType<typeof vi.fn>; scanNetworks: ReturnType<typeof vi.fn> };
+  } as unknown as SetupService & {
+    submitWifi: ReturnType<typeof vi.fn>;
+    scanNetworks: ReturnType<typeof vi.fn>;
+  };
 }
 
 async function boot(router: express.Router) {
@@ -50,7 +57,10 @@ describe('setup router', () => {
       body: '{"ssid":"Home","password":"typed-secret-pw"',
     });
     const body = await res.json();
-    const logged = spies.flatMap((s) => s.mock.calls).map((c) => c.map(String).join(' ')).join('\n');
+    const logged = spies
+      .flatMap((s) => s.mock.calls)
+      .map((c) => c.map(String).join(' '))
+      .join('\n');
     spies.forEach((s) => s.mockRestore());
     expect(res.status).toBe(400);
     expect(body).toEqual({ error: 'Invalid request' });
@@ -62,10 +72,18 @@ describe('setup router', () => {
     for (const phase of ['READY'] as const) {
       const service = fakeService({ phase });
       const base = await boot(createSetupRouter(service));
-      const wifi = await fetch(`${base}/wifi`, { method: 'POST', headers: json, body: JSON.stringify({ ssid: 'Evil', password: 'pw123456' }) });
+      const wifi = await fetch(`${base}/wifi`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ ssid: 'Evil', password: 'pw123456' }),
+      });
       expect(wifi.status).toBe(409);
       expect(await wifi.json()).toEqual({ error: 'Setup is not active' });
-      const malformed = await fetch(`${base}/wifi`, { method: 'POST', headers: json, body: '{bad' });
+      const malformed = await fetch(`${base}/wifi`, {
+        method: 'POST',
+        headers: json,
+        body: '{bad',
+      });
       expect(malformed.status).toBe(409);
       const nets = await fetch(`${base}/networks`);
       expect(nets.status).toBe(409);
@@ -79,15 +97,29 @@ describe('setup router', () => {
   });
 
   it('during setup (NO_WIFI or hotspot up) works as before: 400 on bad input, 202 on good', async () => {
-    for (const opts of [{ phase: 'NO_WIFI' as const }, { phase: 'NO_WIFI' as const, hotspot: true }, { phase: 'READY' as const, hotspot: true }]) {
+    for (const opts of [
+      { phase: 'NO_WIFI' as const },
+      { phase: 'NO_WIFI' as const, hotspot: true },
+      { phase: 'READY' as const, hotspot: true },
+    ]) {
       const service = fakeService(opts);
       const base = await boot(createSetupRouter(service));
-      const bad = await fetch(`${base}/wifi`, { method: 'POST', headers: json, body: JSON.stringify({ ssid: '' }) });
+      const bad = await fetch(`${base}/wifi`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ ssid: '' }),
+      });
       expect(bad.status).toBe(400);
-      const ok = await fetch(`${base}/wifi`, { method: 'POST', headers: json, body: JSON.stringify({ ssid: 'Home', password: 'pw' }) });
+      const ok = await fetch(`${base}/wifi`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ ssid: 'Home', password: 'pw' }),
+      });
       expect(ok.status).toBe(202);
       expect(service.submitWifi).toHaveBeenCalledWith('Home', 'pw', false);
-      expect(await (await fetch(`${base}/networks`)).json()).toEqual([{ ssid: 'Home', signal: 80, secured: true }]);
+      expect(await (await fetch(`${base}/networks`)).json()).toEqual([
+        { ssid: 'Home', signal: 80, secured: true },
+      ]);
       server?.close();
       server?.closeAllConnections();
     }
@@ -101,7 +133,11 @@ describe('setup router', () => {
     expect(await early.json()).toEqual({ error: 'starting' });
     expect(service.getState).not.toHaveBeenCalled();
     // and setup is not "active" yet either: no WiFi change before the real phase is known
-    const wifi = await fetch(`${base}/wifi`, { method: 'POST', headers: json, body: JSON.stringify({ ssid: 'Evil' }) });
+    const wifi = await fetch(`${base}/wifi`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ ssid: 'Evil' }),
+    });
     expect(wifi.status).toBe(409);
     vi.mocked(service.hasPolled).mockReturnValue(true);
     const later = await fetch(`${base}/state`);

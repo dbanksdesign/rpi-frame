@@ -3,7 +3,8 @@
 #
 # Produces, in release-out/ (override with FRAME_RELEASE_OUT):
 #   slate-frame-<tag>.tar.gz (+ .sha256): the app. Its top level contains dist/,
-#     package.json, package-lock.json, production node_modules/ and VERSION,
+#     package.json, pnpm-lock.yaml, pnpm-workspace.yaml, production node_modules/
+#     and VERSION,
 #     which is the layout pi/updater/frame-update.sh expects.
 #   slate-frame-installer-<tag>.tar.gz (+ .sha256): pi/ (without its tests), start.sh
 #     and VERSION, the layout pi/install.sh expects; pi/bootstrap.sh fetches it.
@@ -53,7 +54,7 @@ sha256_of() {
 }
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
-  (cd "$PROJECT" && npm run build)
+  (cd "$PROJECT" && pnpm build)
 fi
 if [[ ! -f "$PROJECT/dist/server/index.js" ]]; then
   echo "make-release.sh: $PROJECT/dist/server/index.js missing (build first)" >&2
@@ -71,13 +72,17 @@ trap 'rm -rf "$STAGE"' EXIT
 
 mkdir "$STAGE/pkg"
 cp -R "$PROJECT/dist" "$STAGE/pkg/dist"
-cp "$PROJECT/package.json" "$PROJECT/package-lock.json" "$STAGE/pkg/"
+# pnpm-workspace.yaml holds the catalog that package.json's "catalog:" versions point at.
+cp "$PROJECT/package.json" "$PROJECT/pnpm-lock.yaml" "$PROJECT/pnpm-workspace.yaml" "$STAGE/pkg/"
 printf '%s\n' "$TAG" > "$STAGE/pkg/VERSION"
 
-ENTRIES=(dist package.json package-lock.json VERSION)
+ENTRIES=(dist package.json pnpm-lock.yaml pnpm-workspace.yaml VERSION)
 if [[ "$SKIP_INSTALL" -eq 0 ]]; then
   # Must run on arm64 Linux so native modules (sharp) match the Pi.
-  (cd "$STAGE/pkg" && npm ci --omit=dev --no-audit --no-fund)
+  # Hoisted: a flat node_modules like npm's, without pnpm's symlinked .pnpm store.
+  # --ignore-scripts: `prepare` runs vp, a dev dependency, and no production
+  # dependency needs an install script (sharp ships prebuilt binaries).
+  (cd "$STAGE/pkg" && pnpm install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted)
   ENTRIES+=(node_modules)
 fi
 

@@ -1,6 +1,6 @@
-import type { SetupState } from './types'
+import type { SetupState } from './types';
 
-export type Screen = 'wifi-instructions' | 'ready-card' | 'slideshow'
+export type Screen = 'wifi-instructions' | 'ready-card' | 'slideshow';
 
 /**
  * readyCardShown: true when the READY card was already shown or does not apply
@@ -9,8 +9,8 @@ export type Screen = 'wifi-instructions' | 'ready-card' | 'slideshow'
 export function screenFor(state: SetupState, readyCardShown: boolean): Screen {
   switch (state.phase) {
     case 'NO_WIFI':
-      return 'wifi-instructions'
+      return 'wifi-instructions';
     default:
-      return readyCardShown ? 'slideshow' : 'ready-card'
+      return readyCardShown ? 'slideshow' : 'ready-card';
   }
 }

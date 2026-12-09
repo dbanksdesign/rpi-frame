@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vite-plus/test';
 import express from 'express';
 import request from 'supertest';
 import { createRemoteAccessRouter } from './remoteAccess';
@@ -13,7 +13,11 @@ function makeApp(tailscale: TailscaleClient) {
 describe('remote access router', () => {
   it('reports the Tailscale status', async () => {
     const ts = {
-      status: vi.fn(async () => ({ loggedIn: true, hostname: 'slateframe', tailnetIp: '100.64.0.7' })),
+      status: vi.fn(async () => ({
+        loggedIn: true,
+        hostname: 'slateframe',
+        tailnetIp: '100.64.0.7',
+      })),
       startLogin: vi.fn(),
     };
     const res = await request(makeApp(ts)).get('/api/remote-access');

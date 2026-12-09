@@ -22,8 +22,14 @@ export function createRemoteAccessRouter(tailscale: TailscaleClient): express.Ro
     try {
       res.json({ url: await tailscale.startLogin() });
     } catch (err) {
-      console.error('[remote-access] tailscale login failed:', err instanceof Error ? err.message : err);
-      res.status(502).json({ error: 'Could not get a Tailscale sign-in link. Check that the frame is online, then try again.' });
+      console.error(
+        '[remote-access] tailscale login failed:',
+        err instanceof Error ? err.message : err,
+      );
+      res.status(502).json({
+        error:
+          'Could not get a Tailscale sign-in link. Check that the frame is online, then try again.',
+      });
     }
   });
 

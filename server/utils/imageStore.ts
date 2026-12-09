@@ -65,24 +65,24 @@ export function addImage(image: ImageMetadata): void {
 
 export function removeImage(id: string): boolean {
   const images = getImages();
-  const filtered = images.filter(img => img.id !== id);
-  
+  const filtered = images.filter((img) => img.id !== id);
+
   if (filtered.length === images.length) {
     return false; // Image not found
   }
-  
+
   saveImages(filtered);
   return true;
 }
 
 export function toggleImageActive(id: string): boolean {
   const images = getImages();
-  const image = images.find(img => img.id === id);
-  
+  const image = images.find((img) => img.id === id);
+
   if (!image) {
     return false;
   }
-  
+
   image.active = !image.active;
   saveImages(images);
   return true;
@@ -111,12 +111,12 @@ export function addCollection(collection: Collection): void {
 
 export function updateCollection(id: string, updates: Partial<Omit<Collection, 'id'>>): boolean {
   const collections = getCollections();
-  const collection = collections.find(c => c.id === id);
-  
+  const collection = collections.find((c) => c.id === id);
+
   if (!collection) {
     return false;
   }
-  
+
   Object.assign(collection, updates);
   saveCollections(collections);
   return true;
@@ -124,61 +124,61 @@ export function updateCollection(id: string, updates: Partial<Omit<Collection, '
 
 export function removeCollection(id: string): boolean {
   const collections = getCollections();
-  const filtered = collections.filter(c => c.id !== id);
-  
+  const filtered = collections.filter((c) => c.id !== id);
+
   if (filtered.length === collections.length) {
     return false; // Collection not found
   }
-  
+
   // Remove this collection from all images
   const images = getImages();
-  images.forEach(img => {
-    img.collectionIds = img.collectionIds.filter(cId => cId !== id);
+  images.forEach((img) => {
+    img.collectionIds = img.collectionIds.filter((cId) => cId !== id);
   });
   saveImages(images);
-  
+
   saveCollections(filtered);
   return true;
 }
 
 export function addImageToCollection(imageId: string, collectionId: string): boolean {
   const images = getImages();
-  const image = images.find(img => img.id === imageId);
-  
+  const image = images.find((img) => img.id === imageId);
+
   if (!image) {
     return false;
   }
-  
+
   // Initialize collectionIds if it doesn't exist (for backwards compatibility)
   if (!image.collectionIds) {
     image.collectionIds = [];
   }
-  
+
   // Add collection if not already present
   if (!image.collectionIds.includes(collectionId)) {
     image.collectionIds.push(collectionId);
     saveImages(images);
   }
-  
+
   return true;
 }
 
 export function removeImageFromCollection(imageId: string, collectionId: string): boolean {
   const images = getImages();
-  const image = images.find(img => img.id === imageId);
-  
+  const image = images.find((img) => img.id === imageId);
+
   if (!image || !image.collectionIds) {
     return false;
   }
-  
+
   const initialLength = image.collectionIds.length;
-  image.collectionIds = image.collectionIds.filter(cId => cId !== collectionId);
-  
+  image.collectionIds = image.collectionIds.filter((cId) => cId !== collectionId);
+
   if (image.collectionIds.length !== initialLength) {
     saveImages(images);
     return true;
   }
-  
+
   return false;
 }
 
@@ -236,4 +236,3 @@ export function setActiveCollection(collectionId: string | null): void {
   state.activeCollectionId = collectionId;
   saveSlideshowState(state);
 }
-

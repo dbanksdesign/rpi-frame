@@ -1,32 +1,36 @@
-import { useState } from 'react'
-import { AlertDialog, Button, Checkbox, Icon, Stack, Switch, Text } from '@var-ui/react'
-import type { Collection, Image } from '../../context/WebSocketContext'
-import { playGlyph, trashGlyph } from '../../icons'
-import { cx } from 'typestyles'
-import { fullWidth, settings, sheet, switchRow, switchTarget, switchText } from './admin.styles'
-import { Sheet } from './Sheet'
+import { useState } from 'react';
+import { AlertDialog, Button, Checkbox, Icon, Stack, Switch, Text } from '@var-ui/react';
+import type { Collection, Image } from '../../context/WebSocketContext';
+import { playGlyph, trashGlyph } from '../../icons';
+import { cx } from 'typestyles';
+import { fullWidth, settings, sheet, switchRow, switchTarget, switchText } from './admin.styles';
+import { Sheet } from './Sheet';
 
 interface PhotoSheetProps {
-  image: Image | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  collections: Collection[]
-  isCurrent: boolean
-  onShowNow: (image: Image) => void
-  onSetActive: (image: Image, active: boolean) => void
-  onSetCollections: (image: Image, collectionIds: string[]) => void
-  onDelete: (image: Image) => void
+  image: Image | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  collections: Collection[];
+  isCurrent: boolean;
+  onShowNow: (image: Image) => void;
+  onSetActive: (image: Image, active: boolean) => void;
+  onSetCollections: (image: Image, collectionIds: string[]) => void;
+  onDelete: (image: Image) => void;
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
 
 function addedOn(iso: string) {
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? null : `Added ${dateFormat.format(date)}`
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : `Added ${dateFormat.format(date)}`;
 }
 
 function toggle(ids: string[], id: string, on: boolean) {
-  return on ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((x) => x !== id)
+  return on ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((x) => x !== id);
 }
 
 /** Everything you can do to one photo, in a sheet that opens from its tile. */
@@ -41,10 +45,10 @@ export function PhotoSheet({
   onSetCollections,
   onDelete,
 }: PhotoSheetProps) {
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  if (!image) return null
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  if (!image) return null;
 
-  const added = addedOn(image.uploadedAt)
+  const added = addedOn(image.uploadedAt);
 
   return (
     <>
@@ -52,7 +56,9 @@ export function PhotoSheet({
         open={open}
         onOpenChange={onOpenChange}
         title={added ?? 'Photo'}
-        subtitle={[image.originalName, isCurrent ? 'On the frame now' : null].filter(Boolean).join(' · ')}
+        subtitle={[image.originalName, isCurrent ? 'On the frame now' : null]
+          .filter(Boolean)
+          .join(' · ')}
       >
         <div className={sheet.previewFrame}>
           <img
@@ -92,7 +98,9 @@ export function PhotoSheet({
               Show in slideshow
             </Text>
             <Text as="span" size="sm" tone="secondary">
-              {image.active ? 'Turn off to skip it on the frame.' : 'Off: the frame skips this photo.'}
+              {image.active
+                ? 'Turn off to skip it on the frame.'
+                : 'Off: the frame skips this photo.'}
             </Text>
           </span>
         </Switch>
@@ -102,9 +110,13 @@ export function PhotoSheet({
             <Text size="sm" weight="medium" id="photo-collections-label">
               Collections
             </Text>
-            <div role="group" aria-labelledby="photo-collections-label" className={sheet.collections}>
+            <div
+              role="group"
+              aria-labelledby="photo-collections-label"
+              className={sheet.collections}
+            >
               {collections.map((c) => {
-                const ids = image.collectionIds ?? []
+                const ids = image.collectionIds ?? [];
                 return (
                   <Checkbox
                     key={c.id}
@@ -115,7 +127,7 @@ export function PhotoSheet({
                   >
                     {c.name}
                   </Checkbox>
-                )
+                );
               })}
             </div>
           </div>
@@ -131,7 +143,13 @@ export function PhotoSheet({
         )}
 
         <div className={sheet.footer}>
-          <Button size="lg" tone="danger" appearance="ghost" className={fullWidth} onClick={() => setConfirmOpen(true)}>
+          <Button
+            size="lg"
+            tone="danger"
+            appearance="ghost"
+            className={fullWidth}
+            onClick={() => setConfirmOpen(true)}
+          >
             <Icon>{trashGlyph}</Icon>
             Delete photo
           </Button>
@@ -162,5 +180,5 @@ export function PhotoSheet({
         </AlertDialog.Popup>
       </AlertDialog>
     </>
-  )
+  );
 }

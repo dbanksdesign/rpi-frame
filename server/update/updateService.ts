@@ -127,8 +127,10 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
       const stat = fs.statSync(file);
       const data = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
       const state = data?.state;
-      if (state !== 'running' && state !== 'succeeded' && state !== 'failed') return { state: 'idle' };
-      if (state === 'running' && Date.now() - stat.mtimeMs > STALE_RUNNING_MS) return { state: 'idle' };
+      if (state !== 'running' && state !== 'succeeded' && state !== 'failed')
+        return { state: 'idle' };
+      if (state === 'running' && Date.now() - stat.mtimeMs > STALE_RUNNING_MS)
+        return { state: 'idle' };
       const out: UpdateStatus & { mtimeMs?: number } = { state, mtimeMs: stat.mtimeMs };
       if (typeof data.message === 'string') out.message = data.message;
       if (typeof data.tag === 'string') out.tag = data.tag;
@@ -162,7 +164,14 @@ export function createUpdateService(deps: UpdateServiceDeps): UpdateService {
     startedAt = now();
     startFailure = null;
     try {
-      await deps.run('sudo', ['-n', 'systemd-run', '--collect', '--unit=frame-update', '/usr/local/sbin/frame-update', tag]);
+      await deps.run('sudo', [
+        '-n',
+        'systemd-run',
+        '--collect',
+        '--unit=frame-update',
+        '/usr/local/sbin/frame-update',
+        tag,
+      ]);
     } catch {
       startedAt = null;
       startFailure = 'Could not start the update';

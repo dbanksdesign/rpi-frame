@@ -31,7 +31,7 @@ export const xrandr: Xrandr = (args) =>
       (err, stdout, stderr) => {
         if (err) reject(new Error(String(stderr).trim() || err.message));
         else resolve(String(stdout));
-      }
+      },
     );
   });
 

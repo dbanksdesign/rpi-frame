@@ -54,7 +54,11 @@ export function createSetupRouter(service: SetupService): Router {
 export function createDisabledSetupRouter(getAdminPort: () => 80 | 3000 = () => 3000): Router {
   const router = Router();
   router.get('/state', (_req, res) => {
-    res.json({ phase: 'READY', showOfflineBanner: false, addresses: { mdns: 'slateframe.local', adminPort: getAdminPort() } });
+    res.json({
+      phase: 'READY',
+      showOfflineBanner: false,
+      addresses: { mdns: 'slateframe.local', adminPort: getAdminPort() },
+    });
   });
   return router;
 }

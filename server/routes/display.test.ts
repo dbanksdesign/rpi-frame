@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import express from 'express';
 import request from 'supertest';
 import fs from 'fs';
@@ -58,9 +58,13 @@ describe('display rotation router', () => {
   it('falls back to normal for a corrupt or unknown saved value', async () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, '{"rotation":"sideways"}');
-    expect((await request(makeApp()).get('/api/display/rotation')).body).toEqual({ rotation: 'normal' });
+    expect((await request(makeApp()).get('/api/display/rotation')).body).toEqual({
+      rotation: 'normal',
+    });
     fs.writeFileSync(file, 'not json');
-    expect((await request(makeApp()).get('/api/display/rotation')).body).toEqual({ rotation: 'normal' });
+    expect((await request(makeApp()).get('/api/display/rotation')).body).toEqual({
+      rotation: 'normal',
+    });
   });
 
   it('saves the rotation and rotates the connected output', async () => {

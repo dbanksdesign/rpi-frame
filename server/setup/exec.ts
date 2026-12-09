@@ -3,7 +3,7 @@ import { execFile } from 'child_process';
 export type Run = (
   cmd: string,
   args: string[],
-  opts?: { timeoutMs?: number }
+  opts?: { timeoutMs?: number },
 ) => Promise<{ stdout: string; stderr: string }>;
 
 /** Runs a command via execFile (never a shell); args are passed as a literal argv array. */
@@ -22,6 +22,6 @@ export const run: Run = (cmd, args, opts) =>
         } else {
           resolve({ stdout: String(stdout), stderr: String(stderr) });
         }
-      }
+      },
     );
   });

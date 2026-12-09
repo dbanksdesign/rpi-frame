@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, type Mock } from 'vite-plus/test';
+import type { ChildProcess } from 'child_process';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { EventEmitter } from 'events';
@@ -6,7 +7,9 @@ import { createTailscaleClient } from './tailscale';
 import type { Run } from './exec';
 
 const fx = (n: string) => readFileSync(join(__dirname, 'fixtures', n), 'utf8');
-const runReturning = (stdout: string): Run => async () => ({ stdout, stderr: '' });
+const runReturning =
+  (stdout: string): Run =>
+  async () => ({ stdout, stderr: '' });
 
 describe('status', () => {
   it('Running -> logged in with hostname and ip', async () => {
@@ -23,7 +26,9 @@ describe('status', () => {
     expect(calls[0]).toEqual(['status', '--json']);
   });
   it('NeedsLogin -> not logged in', async () => {
-    expect(await createTailscaleClient(runReturning(fx('tailscale-needslogin.json'))).status()).toEqual({
+    expect(
+      await createTailscaleClient(runReturning(fx('tailscale-needslogin.json'))).status(),
+    ).toEqual({
       loggedIn: false,
     });
   });
@@ -32,23 +37,34 @@ describe('status', () => {
       throw new Error('nope');
     };
     expect(await createTailscaleClient(failing).status()).toEqual({ loggedIn: false });
-    expect(await createTailscaleClient(runReturning('not json')).status()).toEqual({ loggedIn: false });
+    expect(await createTailscaleClient(runReturning('not json')).status()).toEqual({
+      loggedIn: false,
+    });
   });
 });
 
+type FakeChild = EventEmitter & {
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+  kill: Mock;
+  cmd: string;
+  args: string[];
+};
+
 function fakeSpawn() {
-  const children: any[] = [];
+  const children: FakeChild[] = [];
   const spawnFn = vi.fn((cmd: string, args: string[]) => {
-    const child: any = new EventEmitter();
-    child.stdout = new EventEmitter();
-    child.stderr = new EventEmitter();
-    child.kill = vi.fn();
-    child.cmd = cmd;
-    child.args = args;
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: vi.fn(),
+      cmd,
+      args,
+    });
     children.push(child);
-    return child;
+    return child as unknown as ChildProcess;
   });
-  return { spawnFn: spawnFn as any, children };
+  return { spawnFn, children };
 }
 
 describe('startLogin', () => {
@@ -59,7 +75,10 @@ describe('startLogin', () => {
     const { spawnFn, children } = fakeSpawn();
     const p = createTailscaleClient(noRun, spawnFn).startLogin();
     expect([children[0].cmd, children[0].args]).toEqual(['tailscale', ['up']]);
-    children[0].stderr.emit('data', Buffer.from('To authenticate, visit:\n\n\thttps://login.tails'));
+    children[0].stderr.emit(
+      'data',
+      Buffer.from('To authenticate, visit:\n\n\thttps://login.tails'),
+    );
     children[0].stderr.emit('data', Buffer.from('cale.com/a/abc123\n'));
     expect(await p).toBe('https://login.tailscale.com/a/abc123');
     expect(children[0].kill).not.toHaveBeenCalled();

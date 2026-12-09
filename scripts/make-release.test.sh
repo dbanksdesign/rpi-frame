@@ -26,7 +26,8 @@ new_project() {
   echo "// server" > "$PROJ/dist/server/index.js"
   echo "<html></html>" > "$PROJ/dist/client/index.html"
   echo '{"name":"x"}' > "$PROJ/package.json"
-  echo '{"lockfileVersion":3}' > "$PROJ/package-lock.json"
+  echo "lockfileVersion: '12.0'" > "$PROJ/pnpm-lock.yaml"
+  echo "catalog: {}" > "$PROJ/pnpm-workspace.yaml"
   echo secret > "$PROJ/uploads/photo.jpg"; echo secret > "$PROJ/data/settings.json"
   echo x > "$PROJ/.git/HEAD"; echo x > "$PROJ/.docs/plan.md"
   mkdir -p "$PROJ/pi/test" "$PROJ/pi/updater/test" "$PROJ/pi/templates"
@@ -58,7 +59,7 @@ t_contents() {
   assert_true "sha256 format" grep -Eq '^[0-9a-f]{64}  slate-frame-v1\.2\.3\.tar\.gz$' "$sum"
   local list e
   list="$(tar -tzf "$tgz")"
-  for e in dist/server/index.js dist/client/index.html package.json package-lock.json VERSION; do
+  for e in dist/server/index.js dist/client/index.html package.json pnpm-lock.yaml pnpm-workspace.yaml VERSION; do
     assert_true "lists $e" grep -qx "$e" <<< "$list"
   done
   assert_true "no ./ prefix" test -z "$(grep '^\./' <<< "$list")"

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 import express from 'express';
 import request from 'supertest';
 import fs from 'fs';
@@ -92,7 +92,11 @@ describe('system router', () => {
         ['start-failed', 500, { error: 'Could not start the update' }],
       ];
       for (const [code, status, body] of cases) {
-        const u = fake({ install: vi.fn(async () => { throw new UpdateError(code); }) });
+        const u = fake({
+          install: vi.fn(async () => {
+            throw new UpdateError(code);
+          }),
+        });
         const res = await request(appWith(u)).post('/api/update/install').send({ tag: 'v1.2.0' });
         expect(res.status).toBe(status);
         expect(res.body).toEqual(body);
@@ -100,8 +104,15 @@ describe('system router', () => {
     });
 
     it('rejects a missing or non-string tag with 400', async () => {
-      const u = fake({ install: vi.fn(async (t: unknown) => { if (typeof t !== 'string') throw new UpdateError('invalid-tag'); return 'started'; }) });
-      const res = await request(appWith(u)).post('/api/update/install').send({ tag: { a: 1 } });
+      const u = fake({
+        install: vi.fn(async (t: unknown) => {
+          if (typeof t !== 'string') throw new UpdateError('invalid-tag');
+          return 'started';
+        }),
+      });
+      const res = await request(appWith(u))
+        .post('/api/update/install')
+        .send({ tag: { a: 1 } });
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ error: 'Invalid version' });
     });

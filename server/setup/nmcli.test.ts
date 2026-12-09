@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vite-plus/test';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { createWifiManager } from './nmcli';
@@ -64,18 +64,31 @@ describe('hotspot', () => {
   it('starts a WPA2 hotspot with literal args', async () => {
     const { run, calls } = fakeRun();
     await createWifiManager(run).startHotspot('Frame Setup', 'hunter22!');
-    expect(calls[0].args).toEqual(['device', 'wifi', 'hotspot', 'ssid', 'Frame Setup', 'password', 'hunter22!']);
+    expect(calls[0].args).toEqual([
+      'device',
+      'wifi',
+      'hotspot',
+      'ssid',
+      'Frame Setup',
+      'password',
+      'hunter22!',
+    ]);
   });
 
   it('passes hostile ssid/password as literals and never leaks the password on failure', async () => {
     const ssid = 'My "Net"; $(reboot)';
     const pw = 'p\'a ss"w;rd';
-    const err = Object.assign(new Error(`Command failed: nmcli device wifi hotspot ssid ${ssid} password ${pw}`), {
-      stderr: `Error: failed for ${pw}`,
-      cmd: `nmcli ... ${pw}`,
-    });
+    const err = Object.assign(
+      new Error(`Command failed: nmcli device wifi hotspot ssid ${ssid} password ${pw}`),
+      {
+        stderr: `Error: failed for ${pw}`,
+        cmd: `nmcli ... ${pw}`,
+      },
+    );
     const { run, calls } = fakeRun([{ error: err }]);
-    const caught = await createWifiManager(run).startHotspot(ssid, pw).catch((e) => e);
+    const caught = await createWifiManager(run)
+      .startHotspot(ssid, pw)
+      .catch((e) => e);
     expect(calls[0].args).toEqual(['device', 'wifi', 'hotspot', 'ssid', ssid, 'password', pw]);
     expect(caught).toBeInstanceOf(Error);
     expect(caught.message).not.toContain(pw);
@@ -103,7 +116,10 @@ describe('hasSavedNetwork', () => {
       },
     ]);
     expect(await createWifiManager(run).hasSavedNetwork()).toBe(true);
-    expect(calls[0]).toEqual({ cmd: 'nmcli', args: ['-t', '-f', 'UUID,TYPE,NAME', 'connection', 'show'] });
+    expect(calls[0]).toEqual({
+      cmd: 'nmcli',
+      args: ['-t', '-f', 'UUID,TYPE,NAME', 'connection', 'show'],
+    });
   });
   it('accepts the short "wifi" type name too', async () => {
     const { run } = fakeRun([{ stdout: '11111111-1111-4111-8111-111111111111:wifi:Home\n' }]);
@@ -111,33 +127,55 @@ describe('hasSavedNetwork', () => {
   });
   it('false with only the Hotspot, only ethernet, nothing, or on error', async () => {
     const only = (stdout: string) => createWifiManager(fakeRun([{ stdout }]).run).hasSavedNetwork();
-    expect(await only('33333333-3333-4333-8333-333333333333:802-11-wireless:Hotspot\n')).toBe(false);
-    expect(await only('44444444-4444-4444-8444-444444444444:802-3-ethernet:Wired connection 1\n')).toBe(false);
+    expect(await only('33333333-3333-4333-8333-333333333333:802-11-wireless:Hotspot\n')).toBe(
+      false,
+    );
+    expect(
+      await only('44444444-4444-4444-8444-444444444444:802-3-ethernet:Wired connection 1\n'),
+    ).toBe(false);
     expect(await only('')).toBe(false);
-    expect(await createWifiManager(fakeRun([{ error: new Error('x') }]).run).hasSavedNetwork()).toBe(false);
+    expect(
+      await createWifiManager(fakeRun([{ error: new Error('x') }]).run).hasSavedNetwork(),
+    ).toBe(false);
   });
   it('a profile whose escaped name only looks like the Hotspot still counts', async () => {
-    const { run } = fakeRun([{ stdout: '11111111-1111-4111-8111-111111111111:802-11-wireless:Hotspot\\:2\n' }]);
+    const { run } = fakeRun([
+      { stdout: '11111111-1111-4111-8111-111111111111:802-11-wireless:Hotspot\\:2\n' },
+    ]);
     expect(await createWifiManager(run).hasSavedNetwork()).toBe(true);
   });
 });
 
 describe('isConnected', () => {
   it('true for a connected wifi device', async () => {
-    const { run, calls } = fakeRun([{ stdout: 'eth0:ethernet:unavailable:\nwlan0:wifi:connected:Home\n' }]);
+    const { run, calls } = fakeRun([
+      { stdout: 'eth0:ethernet:unavailable:\nwlan0:wifi:connected:Home\n' },
+    ]);
     expect(await createWifiManager(run).isConnected()).toBe(true);
     expect(calls[0].args).toEqual(['-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device']);
   });
   it('true for a connected ethernet device (the cable fallback), wifi down', async () => {
-    const { run } = fakeRun([{ stdout: 'eth0:ethernet:connected:Wired connection 1\nwlan0:wifi:disconnected:\nlo:loopback:connected (externally):lo\n' }]);
+    const { run } = fakeRun([
+      {
+        stdout:
+          'eth0:ethernet:connected:Wired connection 1\nwlan0:wifi:disconnected:\nlo:loopback:connected (externally):lo\n',
+      },
+    ]);
     expect(await createWifiManager(run).isConnected()).toBe(true);
   });
   it('true for ethernet even while the setup hotspot is up on wlan0', async () => {
-    const { run } = fakeRun([{ stdout: 'wlan0:wifi:connected:Hotspot\neth0:ethernet:connected:Wired connection 1\n' }]);
+    const { run } = fakeRun([
+      { stdout: 'wlan0:wifi:connected:Hotspot\neth0:ethernet:connected:Wired connection 1\n' },
+    ]);
     expect(await createWifiManager(run).isConnected()).toBe(true);
   });
   it('false for loopback or other device types only', async () => {
-    const { run } = fakeRun([{ stdout: 'lo:loopback:connected (externally):lo\np2p-dev-wlan0:wifi-p2p:disconnected:\neth0:ethernet:unavailable:\n' }]);
+    const { run } = fakeRun([
+      {
+        stdout:
+          'lo:loopback:connected (externally):lo\np2p-dev-wlan0:wifi-p2p:disconnected:\neth0:ethernet:unavailable:\n',
+      },
+    ]);
     expect(await createWifiManager(run).isConnected()).toBe(false);
   });
   it('false when only the hotspot is up', async () => {
@@ -145,7 +183,13 @@ describe('isConnected', () => {
     expect(await createWifiManager(run).isConnected()).toBe(false);
   });
   it('false when disconnected or on error', async () => {
-    expect(await createWifiManager(fakeRun([{ stdout: 'wlan0:wifi:disconnected:\n' }]).run).isConnected()).toBe(false);
-    expect(await createWifiManager(fakeRun([{ error: new Error('x') }]).run).isConnected()).toBe(false);
+    expect(
+      await createWifiManager(
+        fakeRun([{ stdout: 'wlan0:wifi:disconnected:\n' }]).run,
+      ).isConnected(),
+    ).toBe(false);
+    expect(await createWifiManager(fakeRun([{ error: new Error('x') }]).run).isConnected()).toBe(
+      false,
+    );
   });
 });

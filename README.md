@@ -21,22 +21,23 @@ the "You're all set" card).
 
 ## Running it on your computer
 
-You can try the app on a Mac or Linux machine without a Pi:
+You can try the app on a Mac or Linux machine without a Pi. It needs Node 26 (`.nvmrc`)
+and pnpm (`packageManager` in `package.json`).
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Then open `http://localhost:5173/manage` (the admin page) or `http://localhost:5173/slideshow`
 (what the frame shows). Other devices on your network can use `http://<your-computer's-ip>:5173/manage`.
 
-`npm run dev` defaults to two settings for this:
+`pnpm dev` defaults to two settings for this:
 
 - `FRAME_SETUP=off`: skips the WiFi setup flow, which only works on the Pi.
 - `FRAME_DATA_DIR=.dev-data`: photos and settings go in `.dev-data/` in the project (git ignores it).
 
-Set either one yourself to override it, for example `FRAME_DATA_DIR=~/frame-photos npm run dev`.
+Set either one yourself to override it, for example `FRAME_DATA_DIR=~/frame-photos pnpm dev`.
 Screen on/off and screen orientation only work on the Pi; on a computer they show an error.
 
 ## Project structure
@@ -53,12 +54,13 @@ slate-frame/
 ## Tests
 
 ```bash
-npm test                 # unit tests (vitest)
-npm run test:install     # installer dry run
-npm run test:bootstrap   # bootstrap.sh
-npm run test:handoff     # prepare-handoff.sh
-npm run test:updater     # frame-update.sh
-npm run test:release     # make-release.sh
+pnpm verify             # everything CI runs: lint, format, types, unit tests, build, shell tests
+pnpm test               # unit tests (vp test)
+pnpm test:install       # installer dry run
+pnpm test:bootstrap     # bootstrap.sh
+pnpm test:handoff       # prepare-handoff.sh
+pnpm test:updater       # frame-update.sh
+pnpm test:release       # make-release.sh
 ```
 
 Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml); see

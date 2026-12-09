@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vite-plus/test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -14,7 +14,7 @@ describe('writeJsonAtomic', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    dirs.splice(0).forEach(d => fs.rmSync(d, { recursive: true, force: true }));
+    dirs.splice(0).forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
   });
 
   it('writes valid JSON and leaves no .tmp file', () => {

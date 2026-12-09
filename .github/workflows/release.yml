@@ -19,21 +19,14 @@ jobs:
       # Pinning to full commit SHAs is the stricter option.
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      # Node from .nvmrc, pnpm from packageManager; installs dependencies.
+      - uses: voidzero-dev/setup-vp@v1
         with:
-          node-version: 26
-          cache: npm
+          node-version-file: .nvmrc
+          cache: true
 
-      - run: npm ci
-
-      - name: Unit tests
-        run: |
-          npx vitest run
-          bash pi/updater/test/updater.test.sh
-          bash scripts/make-release.test.sh
-          bash pi/test/install-dry-run.test.sh
-          bash pi/test/prepare-handoff.test.sh
-          bash pi/test/bootstrap.test.sh
+      # Lint, format, types, unit tests, build and the shell suites: the same as the pre-push hook.
+      - run: vp run ci
 
       - name: Verify tag format
         env:

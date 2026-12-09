@@ -12,7 +12,10 @@ type SpawnFn = (cmd: string, args: string[], opts?: { stdio: 'pipe' }) => ChildP
 const URL_RE = /https:\/\/login\.tailscale\.com\/[^\s"']+/;
 const LOGIN_TIMEOUT_MS = 15_000;
 
-export function createTailscaleClient(run: Run, spawnFn: SpawnFn = spawn as SpawnFn): TailscaleClient {
+export function createTailscaleClient(
+  run: Run,
+  spawnFn: SpawnFn = spawn as SpawnFn,
+): TailscaleClient {
   let inFlight: Promise<string> | null = null;
 
   return {

@@ -6,4 +6,4 @@
 export const COLOR_MODE = {
   storageKey: 'frame.colorMode',
   defaultColorMode: 'system',
-} as const
+} as const;

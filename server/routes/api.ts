@@ -6,16 +6,15 @@ import { exec } from 'child_process';
 import { optimizeImage } from '../utils/optimizeImage';
 import { getThumbnail, removeThumbnail } from '../utils/thumbnails';
 import { promisify } from 'util';
-import { 
-  ImageMetadata, 
+import {
+  ImageMetadata,
   Collection,
-  getImages, 
-  saveImages, 
-  addImage, 
-  removeImage, 
-  toggleImageActive, 
-  getSlideshowState, 
-  setCurrentImage, 
+  getImages,
+  addImage,
+  removeImage,
+  toggleImageActive,
+  getSlideshowState,
+  setCurrentImage,
   setSlideshowDuration,
   getCollections,
   addCollection,
@@ -23,10 +22,14 @@ import {
   removeCollection,
   addImageToCollection,
   removeImageFromCollection,
-  setActiveCollection
+  setActiveCollection,
 } from '../utils/imageStore';
 import { getDataRoot } from '../utils/paths';
-import { broadcastImagesUpdated, broadcastStateUpdated, broadcastCollectionsUpdated } from '../utils/websocket';
+import {
+  broadcastImagesUpdated,
+  broadcastStateUpdated,
+  broadcastCollectionsUpdated,
+} from '../utils/websocket';
 
 const execPromise = promisify(exec);
 
@@ -39,9 +42,9 @@ const storage = multer.diskStorage({
     cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
     cb(null, uniqueSuffix + path.extname(file.originalname));
-  }
+  },
 });
 
 const upload = multer({
@@ -51,13 +54,13 @@ const upload = multer({
     const allowedTypes = /jpeg|jpg|png|gif|webp/;
     const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
     const mimetype = allowedTypes.test(file.mimetype);
-    
+
     if (mimetype && extname) {
       return cb(null, true);
     } else {
       cb(new Error('Only image files are allowed!'));
     }
-  }
+  },
 });
 
 // Get all images
@@ -65,7 +68,7 @@ router.get('/images', (req: Request, res: Response) => {
   try {
     const images = getImages();
     res.json(images);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch images' });
   }
 });
@@ -74,17 +77,17 @@ router.get('/images', (req: Request, res: Response) => {
 router.get('/images/active', (req: Request, res: Response) => {
   try {
     const { collectionId } = req.query;
-    let images = getImages().filter(img => img.active);
-    
+    let images = getImages().filter((img) => img.active);
+
     // Filter by collection if specified
     if (collectionId && typeof collectionId === 'string') {
-      images = images.filter(img => 
-        img.collectionIds && img.collectionIds.includes(collectionId)
+      images = images.filter(
+        (img) => img.collectionIds && img.collectionIds.includes(collectionId),
       );
     }
-    
+
     res.json(images);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch active images' });
   }
 });
@@ -94,7 +97,7 @@ router.get('/slideshow/state', (req: Request, res: Response) => {
   try {
     const state = getSlideshowState();
     res.json(state);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch slideshow state' });
   }
 });
@@ -106,7 +109,7 @@ router.post('/slideshow/current', (req: Request, res: Response) => {
     setCurrentImage(imageId);
     broadcastStateUpdated();
     res.json({ success: true, currentImageId: imageId });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to set current image' });
   }
 });
@@ -121,7 +124,7 @@ router.post('/slideshow/duration', (req: Request, res: Response) => {
     setSlideshowDuration(duration);
     broadcastStateUpdated();
     res.json({ success: true, duration });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to set slideshow duration' });
   }
 });
@@ -134,7 +137,7 @@ router.post('/slideshow/collection', (req: Request, res: Response) => {
     broadcastStateUpdated();
     broadcastImagesUpdated(); // Images list changes when collection filter changes
     res.json({ success: true, activeCollectionId: collectionId });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to set active collection' });
   }
 });
@@ -146,7 +149,7 @@ router.get('/collections', (req: Request, res: Response) => {
   try {
     const collections = getCollections();
     res.json(collections);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch collections' });
   }
 });
@@ -155,22 +158,22 @@ router.get('/collections', (req: Request, res: Response) => {
 router.post('/collections', (req: Request, res: Response) => {
   try {
     const { name, description } = req.body;
-    
+
     if (!name || typeof name !== 'string' || name.trim() === '') {
       return res.status(400).json({ error: 'Collection name is required' });
     }
-    
+
     const collection: Collection = {
-      id: Date.now() + '-' + Math.round(Math.random() * 1E9),
+      id: Date.now() + '-' + Math.round(Math.random() * 1e9),
       name: name.trim(),
       description: description?.trim() || undefined,
       createdAt: new Date().toISOString(),
     };
-    
+
     addCollection(collection);
     broadcastCollectionsUpdated();
     res.json(collection);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to create collection' });
   }
 });
@@ -180,7 +183,7 @@ router.patch('/collections/:id', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { name, description } = req.body;
-    
+
     const updates: Partial<Omit<Collection, 'id'>> = {};
     if (name !== undefined) {
       if (typeof name !== 'string' || name.trim() === '') {
@@ -191,16 +194,16 @@ router.patch('/collections/:id', (req: Request, res: Response) => {
     if (description !== undefined) {
       updates.description = description?.trim() || undefined;
     }
-    
+
     const success = updateCollection(id, updates);
-    
+
     if (success) {
       broadcastCollectionsUpdated();
       res.json({ success: true });
     } else {
       res.status(404).json({ error: 'Collection not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to update collection' });
   }
 });
@@ -210,7 +213,7 @@ router.delete('/collections/:id', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const success = removeCollection(id);
-    
+
     if (success) {
       broadcastCollectionsUpdated();
       broadcastImagesUpdated(); // Images may have collection references removed
@@ -218,7 +221,7 @@ router.delete('/collections/:id', (req: Request, res: Response) => {
     } else {
       res.status(404).json({ error: 'Collection not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete collection' });
   }
 });
@@ -228,14 +231,14 @@ router.post('/collections/:collectionId/images/:imageId', (req: Request, res: Re
   try {
     const { collectionId, imageId } = req.params;
     const success = addImageToCollection(imageId, collectionId);
-    
+
     if (success) {
       broadcastImagesUpdated();
       res.json({ success: true });
     } else {
       res.status(404).json({ error: 'Image not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to add image to collection' });
   }
 });
@@ -245,14 +248,14 @@ router.delete('/collections/:collectionId/images/:imageId', (req: Request, res: 
   try {
     const { collectionId, imageId } = req.params;
     const success = removeImageFromCollection(imageId, collectionId);
-    
+
     if (success) {
       broadcastImagesUpdated();
       res.json({ success: true });
     } else {
       res.status(404).json({ error: 'Image not found or not in collection' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to remove image from collection' });
   }
 });
@@ -280,13 +283,13 @@ router.post('/images/upload', upload.single('image'), async (req: Request, res: 
       path: `/uploads/${req.file.filename}`,
       uploadedAt: new Date().toISOString(),
       active: true,
-      collectionIds: []
+      collectionIds: [],
     };
 
     addImage(imageMetadata);
     broadcastImagesUpdated();
     res.json(imageMetadata);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to upload image' });
   }
 });
@@ -312,14 +315,14 @@ router.patch('/images/:id/toggle', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const success = toggleImageActive(id);
-    
+
     if (success) {
       broadcastImagesUpdated();
       res.json({ success: true });
     } else {
       res.status(404).json({ error: 'Image not found' });
     }
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to toggle image status' });
   }
 });
@@ -329,8 +332,8 @@ router.delete('/images/:id', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const images = getImages();
-    const image = images.find(img => img.id === id);
-    
+    const image = images.find((img) => img.id === id);
+
     if (!image) {
       return res.status(404).json({ error: 'Image not found' });
     }
@@ -347,7 +350,7 @@ router.delete('/images/:id', (req: Request, res: Response) => {
     removeImage(id);
     broadcastImagesUpdated();
     res.json({ success: true });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete image' });
   }
 });
@@ -383,26 +386,23 @@ router.get('/display/status', async (req: Request, res: Response) => {
 router.post('/display/toggle', async (req: Request, res: Response) => {
   try {
     const { power } = req.body; // true for on, false for off
-    
+
     // Use xset with DISPLAY=:0 for X11
-    const command = power 
-      ? 'DISPLAY=:0 xset dpms force on'
-      : 'DISPLAY=:0 xset dpms force off';
-    
+    const command = power ? 'DISPLAY=:0 xset dpms force on' : 'DISPLAY=:0 xset dpms force off';
+
     await execPromise(command);
-    
+
     displayState = power;
     console.log(`✓ Display ${power ? 'ON' : 'OFF'} using xset`);
     res.json({ success: true, isOn: power, method: 'xset' });
-  } catch (error: any) {
-    const errorMsg = error?.message || String(error);
+  } catch (error) {
+    const errorMsg = (error instanceof Error && error.message) || String(error);
     console.error('Failed to toggle display:', errorMsg);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to toggle display',
-      details: errorMsg
+      details: errorMsg,
     });
   }
 });
 
 export default router;
-
