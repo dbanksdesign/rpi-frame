@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Build and attach the assets for this existing vX.Y.Z tag (creates or updates its release)
+        type: string
+        required: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Only supersede PR runs. A newer push to main must never cancel a run that is
+  # about to release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # Node from .nvmrc, pnpm from packageManager; installs dependencies.
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: .nvmrc
+          cache: true
+
+      # Lint, format, types, unit tests, build and the shell suites: the same as the pre-push hook.
+      - run: vp run ci
+
+  release:
+    name: Release
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: slate-frame-release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      version: ${{ fromJSON(steps.changesets.outputs.published-packages || '[{}]')[0].version }}
+    steps:
+      # A GitHub App token (not GITHUB_TOKEN) so the version PR triggers CI.
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: .nvmrc
+          cache: true
+
+      # With changesets: opens or updates the "chore: version packages" PR.
+      # When that PR merges: `changeset publish` tags vX.Y.Z (the package is private, so
+      # nothing goes to npm) and the action pushes the tag. The GitHub release is made by
+      # the Assets job, so it never shows up as latest before its tarballs are attached.
+      - uses: changesets/action@v2
+        id: changesets
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          publish-script: vp exec changeset publish
+          version-script: vp exec changeset version
+          commit-message: 'chore: version packages'
+          pr-title: 'chore: version packages'
+          create-github-releases: false
+          push-git-tags: true
+
+  assets:
+    name: Assets
+    needs: [verify, release]
+    # always(): on workflow_dispatch the Release job is skipped, which would skip this one too.
+    if: >-
+      always() && needs.verify.result == 'success' &&
+      ((github.event_name == 'push' && needs.release.outputs.published == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
+    concurrency:
+      group: slate-frame-assets
+      cancel-in-progress: false
+    # arm64: production node_modules (sharp) must match the Pi.
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || format('v{0}', needs.release.outputs.version) }}
+    steps:
+      - name: Check the tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag '$TAG' is not of the form vX.Y.Z" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: .nvmrc
+          cache: true
+
+      - name: Build release assets
+        run: scripts/make-release.sh "$TAG"
+
+      # This version's section of CHANGELOG.md (written by `changeset version`).
+      - name: Release notes
+        run: |
+          awk -v v="## ${TAG#v}" '$0 == v { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > release-notes.md || true
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "No CHANGELOG.md entry for $TAG." > release-notes.md
+          fi
+          cat release-notes.md
+
+      # Upload to a draft, then publish: frames only ever see a release with all its assets.
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=(release-out/slate-frame-"$TAG".tar.gz{,.sha256}
+                  release-out/slate-frame-installer-"$TAG".tar.gz{,.sha256}
+                  release-out/bootstrap.sh{,.sha256})
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --draft --title "$TAG" --notes-file release-notes.md --verify-tag
+            gh release edit "$TAG" --draft=false --latest
+          fi

@@ -412,9 +412,11 @@ nobody's frame on an older version waiting for an update.
 
 ### 7.1 First release and install
 
-- [ ] On `main` (after the branch is merged): `git tag v0.1.0 && git push --tags`. The "Release"
-  workflow (`.github/workflows/release.yml`, arm64 runner) goes green and the release has
-  `slate-frame-v0.1.0.tar.gz` and `slate-frame-v0.1.0.tar.gz.sha256`. The tag must be newer than any version
+- [ ] Merge the `chore: version packages` PR (with at least one changeset on `main`). In the CI
+  workflow on `main`, Release pushes the `vX.Y.Z` tag and Assets (arm64 runner) goes green; the
+  release has `slate-frame-vX.Y.Z.tar.gz`, `slate-frame-installer-vX.Y.Z.tar.gz`, `bootstrap.sh`
+  (each with a `.sha256`) and that version's changelog as its notes. Below, `v0.1.0`, `v0.1.1`,
+  ... stand for this release and the ones after it. The version must be newer than any version
   the frame already runs.
 - [ ] Install a frame from it (section 1.2, offline `--release-dir` or the default
   `bash bootstrap.sh --owner-key ~/owner.pub` with that release's `bootstrap.sh`, which also fetches the app). Admin page "Software
@@ -422,8 +424,8 @@ nobody's frame on an older version waiting for an update.
 
 ### 7.2 A normal update
 
-- [ ] Make a trivial change on `main` (for example a version bump in a comment), then
-  `git tag v0.1.1 && git push --tags`; wait for the release workflow.
+- [ ] Merge a PR with a trivial change and a **patch** changeset, then merge the version PR it
+  opens; wait for the Assets job.
 - [ ] On the admin page press **Check for updates**. It shows "Update available: v0.1.0 → v0.1.1".
   (The result may be cached for 5 minutes.)
 - [ ] **Double-click** **Update to v0.1.1** (this is the one release available; a second click
@@ -451,18 +453,21 @@ nobody's frame on an older version waiting for an update.
 
 - [ ] From `main`: `git switch -c throwaway-bad-release`. Make the server exit at startup, for
   example put `process.exit(1);` as the first line of `server/index.ts`. Check
-  `pnpm test` still passes (the release workflow runs it before publishing). If a test
-  imports that file, pick another change that makes startup fail and note which.
-- [ ] `git commit -am "throwaway: exit at startup"`, `git tag v0.1.2`, `git push origin v0.1.2`.
-  Wait for the workflow to publish it.
+  `pnpm build` still succeeds (the Assets job only builds; it does not run the tests).
+- [ ] `git commit --no-verify -am "throwaway: exit at startup"` (the pre-push hook would refuse
+  it), `git tag v0.1.2`, `git push --no-verify origin v0.1.2`, then
+  `gh workflow run ci.yml -R phthalo-dev/slate-frame -f tag=v0.1.2`. Wait for the Assets job to
+  publish it. Do the clean-up below before the next version PR merges: a patch release from
+  `main` would want the same tag.
 - [ ] On the frame: **Check for updates**, then **Update to v0.1.2**. After about a minute and a
   half (60 s health-check timeout) the panel shows a red "Update failed": "The new version didn't
   start; restored the previous version".
 - [ ] `readlink /data/current` is `releases/v0.1.1` again, the slideshow is back, and
   `journalctl -u frame-update -b --no-pager | tail` shows the rollback. `systemctl --failed` does
   not list `frame-update` (it was started with `--collect`).
-- [ ] A later good update still works: tag `v0.1.3` from `main` (trivial change) and update, or at
-  least press **Update** on the next trivial release.
+- [ ] A later good update still works: after the clean-up below, merge a PR with a trivial change
+  and a **minor** changeset (so the version skips past the deleted `v0.1.2`), merge its version
+  PR, and update.
 - [ ] Clean up: `gh release delete v0.1.2 --cleanup-tag --yes -R phthalo-dev/slate-frame`;
   `git push origin :refs/tags/v0.1.2` if the tag is left; delete the throwaway branch. **Leave
   the frame on the good version** (`cat /data/current/VERSION` is not `v0.1.2`). If the frame

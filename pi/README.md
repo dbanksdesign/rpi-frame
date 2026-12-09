@@ -17,7 +17,7 @@ that release's installer, checks it and runs it (see "Building a frame").
    `resize2fs`). Then `/data` comes from the ext4 partition labelled `FRAMEDATA`, created in the
    rest of the card if needed (see below).
 3. **Packages**: Node 26 (LTS) from NodeSource's `node_26.x` repo (Debian only has an older Node;
-   the release workflow builds with Node 26), Chromium (trixie images no longer include it),
+   the release Assets job builds with Node 26), Chromium (trixie images no longer include it),
    unclutter, Avahi, OpenSSH, Tailscale (from its official apt repo for this release), plus
    small tools. Both repo signing keys are downloaded over HTTPS and checked against a pinned
    fingerprint. No `curl | sh`.
@@ -232,22 +232,30 @@ Tailscale (`ssh <user>@<tailscale name>` with the owner key, and the admin page)
 
 ## Publishing a release
 
-```
-git tag vX.Y.Z && git push --tags
-```
+Releases come from commits, with [Changesets](https://github.com/changesets/changesets) (see
+[`.changeset/README.md`](../.changeset/README.md)):
 
-The release workflow runs the tests (vitest, the updater, release, installer dry-run, handoff
-and bootstrap suites), builds `slate-frame-vX.Y.Z.tar.gz`, `slate-frame-installer-vX.Y.Z.tar.gz` and
-`bootstrap.sh` (each + `.sha256`) and attaches them to the GitHub release. The admin page's
-Update button (and a fresh install) then picks it up, and
-`releases/latest/download/bootstrap.sh` now installs it.
+1. A PR that changes what runs on a frame includes a changeset (`pnpm changeset`).
+2. When it merges, the CI workflow's Release job opens or updates a `chore: version packages` PR
+   that bumps `package.json` and writes `CHANGELOG.md`.
+3. Merging that PR releases it: the Release job tags `vX.Y.Z`, and the Assets job (arm64 runner)
+   builds `slate-frame-vX.Y.Z.tar.gz`, `slate-frame-installer-vX.Y.Z.tar.gz` and `bootstrap.sh`
+   (each + `.sha256`) and publishes the GitHub release with them and that version's changelog.
+
+The admin page's Update button (and a fresh install) then picks it up, and
+`releases/latest/download/bootstrap.sh` now installs it. Merging the version PR is the release
+button: it ships to every frame.
+
+To build the assets for a tag by hand (a rebuild, or a test release from another branch), push the
+tag and run `gh workflow run ci.yml -R phthalo-dev/slate-frame -f tag=vX.Y.Z`. That creates the
+release if it doesn't exist yet, or replaces its assets.
 
 The `.sha256` checksum protects against a corrupted or truncated download, **not** against a
 compromised release: it comes from the same GitHub release as the tarball, so anyone who can
-publish a release (or push a `v*` tag, which triggers the workflow) can ship code that every
-frame's root-run updater installs. Keep that set of people small: add a repository tag ruleset
-(Settings → Rules → Rulesets, target tags `v*`) that restricts who may create, update or delete
-`v*` tags, and protect `main`.
+publish a release, merge to `main` or push a `v*` tag and run the workflow can ship code that
+every frame's root-run updater installs. Keep that set of people small: protect `main` and add a
+repository tag ruleset (Settings → Rules → Rulesets, target tags `v*`) that restricts who may
+create, update or delete `v*` tags, with the release GitHub App allowed to bypass it.
 
 ## Maintaining a frame
 
