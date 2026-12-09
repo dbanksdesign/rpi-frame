@@ -2,7 +2,7 @@
 # install.sh -- turns stock Raspberry Pi OS (trixie or bookworm, 64-bit, with
 # desktop) on a Raspberry Pi 5 into a plug-and-play photo frame. See pi/README.md.
 #
-#   ./pi/install.sh --owner-key <file-or-key> [--name photoframe]
+#   ./pi/install.sh --owner-key <file-or-key> [--name slateframe]
 #                   [--data-partition auto|<device>|none]
 #                   [--release-dir <dir> --tag vX.Y.Z] [--tag vX.Y.Z]
 #                   [--dry-run] [--writable]
@@ -72,7 +72,7 @@ REPO="$(cd "$HERE/.." && pwd)"
 # ---- state (set by parse_args / the steps) -----------------------------------
 DRY=0
 WRITABLE=0
-NAME="photoframe"
+NAME="slateframe"
 DATA_PART="auto"
 RELEASE_DIR=""
 RELEASE_SRC=""   # directory that holds slate-frame-<tag>.tar.gz(.sha256)
@@ -385,7 +385,7 @@ usage() {
 Usage: ./pi/install.sh --owner-key <file-or-key> [options]
 
   --owner-key <file|key>   owner's SSH PUBLIC key (a .pub file or the key line); required
-  --name <hostname>        frame name / hostname (default: photoframe) -> <name>.local
+  --name <hostname>        frame name / hostname (default: slateframe) -> <name>.local
   --data-partition <mode>  auto (default): use the ext4 partition labelled $DATA_LABEL or
                            create one from >= 2 GiB unallocated space after root;
                            <device>: use that partition; none: plain /data directory

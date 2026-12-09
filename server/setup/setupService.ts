@@ -6,8 +6,8 @@ import type { TailscaleClient } from './tailscale';
 import { nextPhase } from './stateMachine';
 import type { SetupPhase, SetupProgress, SetupState } from './types';
 
-export const HOTSPOT_SSID = 'PhotoFrame-Setup';
-const DEFAULT_MDNS_HOST = 'photoframe';
+export const HOTSPOT_SSID = 'SlateFrame-Setup';
+const DEFAULT_MDNS_HOST = 'slateframe';
 const PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 const PASSWORD_LENGTH = 10;
 const DEFAULT_GRACE_MS = 60_000;
@@ -65,7 +65,7 @@ export interface SetupServiceDeps {
   getHostname?: () => string;
 }
 
-/** `<first label of the host name>.local`, lower-case; photoframe.local if unknown. */
+/** `<first label of the host name>.local`, lower-case; slateframe.local if unknown. */
 export function mdnsName(hostname: string): string {
   const label = hostname.trim().toLowerCase().split('.')[0];
   return `${/^[a-z0-9][a-z0-9-]*$/.test(label) ? label : DEFAULT_MDNS_HOST}.local`;

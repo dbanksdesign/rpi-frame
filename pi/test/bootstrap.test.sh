@@ -118,12 +118,12 @@ assert_contains "$OUT" "default: the latest release" "unstamped default is lates
 echo "== happy path: verified, installed, args passed through"
 new_sandbox
 make_bundle v1.2.3
-run_boot --owner-key "$SB/my key.pub" --name photoframe --tag v1.2.3 --data-partition=none
+run_boot --owner-key "$SB/my key.pub" --name slateframe --tag v1.2.3 --data-partition=none
 assert_eq "$RC" 7 "install.sh exit code passed through"
 assert_contains "$OUT" "verified sha256 $(sha_of "$SRV/v1.2.3/slate-frame-installer-v1.2.3.tar.gz")" "verified line"
 assert_contains "$OUT" "STUB-INSTALL here=$IROOT/current/pi" "runs install.sh via current/"
 args="$(grep '^ARG\[' <<< "$OUT" | tr '\n' ' ')"
-assert_eq "$args" "ARG[--tag] ARG[v1.2.3] ARG[--owner-key] ARG[$SB/my key.pub] ARG[--name] ARG[photoframe] ARG[--data-partition=none] " "arguments"
+assert_eq "$args" "ARG[--tag] ARG[v1.2.3] ARG[--owner-key] ARG[$SB/my key.pub] ARG[--name] ARG[slateframe] ARG[--data-partition=none] " "arguments"
 assert_eq "$(readlink "$IROOT/current")" v1.2.3 "current -> tag"
 assert_true "start.sh unpacked" test -f "$IROOT/v1.2.3/start.sh"
 assert_eq "$(cat "$IROOT/v1.2.3/VERSION")" v1.2.3 "VERSION"
@@ -250,7 +250,7 @@ cp "$PI/../start.sh" "$PROJ/start.sh"
 FRAME_PROJECT_DIR="$PROJ" FRAME_RELEASE_OUT="$SRV/v1.2.3" bash "$PI/../scripts/make-release.sh" v1.2.3 --skip-build --skip-install > "$SB/rel.txt" 2>&1
 assert_eq "$?" 0 "make-release exit"
 printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFlPHVdc57etBMk7hSiK2jB7fdMD/ltOQk4HVcDkmT8V test@example\n' > "$SB/owner.pub"
-run_boot --script "$SRV/v1.2.3/bootstrap.sh" --owner-key "$SB/owner.pub" --name photoframe --dry-run
+run_boot --script "$SRV/v1.2.3/bootstrap.sh" --owner-key "$SB/owner.pub" --name slateframe --dry-run
 assert_eq "$RC" 0 "end-to-end dry-run exit"
 assert_contains "$OUT" "verified sha256" "end-to-end verified"
 assert_contains "$OUT" "[14/14]" "end-to-end all 14 steps"

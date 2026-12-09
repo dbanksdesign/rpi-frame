@@ -20,7 +20,7 @@ are in `pi/README.md` and the scripts it names.
   two Tailscale accounts (the "brother" tailnet and the owner's), the router's admin
   page, and the repo cloned on the Pi.
 - In this document `<user>` is the login user who ran the installer, `<tag>` a release such as
-  `v0.1.0`, and `photoframe` the default hostname.
+  `v0.1.0`, and `slateframe` the default hostname.
 
 ## Contents
 
@@ -71,10 +71,10 @@ also in RAM, everything is lost at the next power cut. The installer sets
   branch instead, `git clone https://github.com/phthalo-dev/slate-frame && cd slate-frame` on that
   branch and use `./pi/install.sh` (without `--tag` unless you pass `--release-dir`) wherever
   this checklist says `bash bootstrap.sh`, and `./pi/` wherever it says `/usr/local/lib/slate-frame/installer/current/pi/`.
-- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints "verified
+- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name slateframe --dry-run` prints "verified
   sha256 ...", then 14 steps, and changes nothing (`/usr/local/lib/slate-frame/installer` does
   not exist yet).
-- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel` (or
+- [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name slateframe --release-dir ~/rel` (or
   without `--release-dir` to download the app too) runs to the end.
   `ls -l /usr/local/lib/slate-frame/installer` shows `current -> <tag>` and a root-owned `<tag>/`.
   The last lines print the handoff command as `sudo /usr/local/lib/slate-frame/installer/current/pi/prepare-handoff.sh ...`. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
@@ -97,7 +97,7 @@ also in RAM, everything is lost at the next power cut. The installer sets
   `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'`
   says `no` for all three (Imager leaves `50-cloud-init.conf` with `PasswordAuthentication yes`;
   the installer's `00-slate-frame.conf` must sort before it). From the laptop,
-  `ssh -o PubkeyAuthentication=no pi@photoframe.local` is refused without a password prompt.
+  `ssh -o PubkeyAuthentication=no pi@slateframe.local` is refused without a password prompt.
 - [ ] Step 12: `/etc/cloud/cloud-init.disabled` exists and
   `ls /boot/firmware/{user-data,network-config,meta-data}` finds none of them.
 - [ ] `cat /etc/rpi/swap.conf.d/slate-frame.conf` says `Mechanism=zram`. After the reboot in 1.3,
@@ -116,7 +116,7 @@ also in RAM, everything is lost at the next power cut. The installer sets
 
 ### 1.3 Overlay and persistence
 
-- [ ] `sudo reboot`, then log in over SSH: `ssh <user>@photoframe.local`.
+- [ ] `sudo reboot`, then log in over SSH: `ssh <user>@slateframe.local`.
 - [ ] `cat /proc/cmdline` contains `overlayroot=tmpfs:recurse=0`, exactly once.
 - [ ] `findmnt -no FSTYPE /` prints `overlay` (verify: it may print `overlayroot` on some images;
   what matters is that `/` is not the SD card's ext4 any more).
@@ -131,7 +131,7 @@ also in RAM, everything is lost at the next power cut. The installer sets
   echo ok | sudo tee /etc/acceptance-root-test.txt
   sudo reboot
   ```
-- [ ] After the reboot, `hostnamectl hostname` is still `photoframe` (cloud-init would have put
+- [ ] After the reboot, `hostnamectl hostname` is still `slateframe` (cloud-init would have put
   Imager's name back) and `ls /etc/netplan` is still empty.
 - [ ] After the reboot: `/data/acceptance-test.txt` and
   `/etc/NetworkManager/system-connections/acceptance-test.txt` **exist**. `/etc/acceptance-root-test.txt`
@@ -159,7 +159,7 @@ Do this with the overlay on, WiFi saved and Tailscale logged in (section 3 first
 come back here after it).
 
 - [ ] Pull the plug (not `reboot`) three times, a minute apart, then let it boot.
-- [ ] After each boot: the frame rejoins WiFi **without** showing the `PhotoFrame-Setup` screen,
+- [ ] After each boot: the frame rejoins WiFi **without** showing the `SlateFrame-Setup` screen,
   `nmcli -t -f NAME,TYPE connection show` lists the saved WiFi, `tailscale status` shows it logged in
   and `systemctl --failed` is empty.
 - [ ] `journalctl -b -u NetworkManager -u tailscaled --no-pager | head -60`: the bind-mounted
@@ -225,7 +225,7 @@ come back here after it).
   the landscape photo fills the screen and the portrait one is shown whole over a blurred copy
   of itself (no black bars). Turn the screen to portrait: now the portrait photo fills it and
   the landscape one is shown whole. Crossfades stay smooth (watch for stutter from the blur).
-- [ ] Open the admin page from a phone (`http://photoframe.local`) and upload a **large** JPEG
+- [ ] Open the admin page from a phone (`http://slateframe.local`) and upload a **large** JPEG
   (more than 3000 px wide). It appears and shows on the frame.
 - [ ] `identify -format '%wx%h\n' /data/uploads/<newest file>` (or `file`) reports at most 1920 px
   on the long side. `sharp` runs on the Pi, which proves the arm64 build in the tarball.
@@ -260,7 +260,7 @@ Tailscale is optional: setup never waits for it. It is connected from the admin 
   machine with the owner's account. The owner accepts the invite in the owner tailnet.
 - [ ] From the owner's laptop: `tailscale status` lists the shared machine. `ssh <user>@<tailscale name>`
   logs in with the owner key (plain OpenSSH, key only). `ssh -o PreferredAuthentications=password
-  <user>@photoframe.local` is refused.
+  <user>@slateframe.local` is refused.
 - [ ] `tailscale debug prefs | grep -i runssh` shows `false` (Tailscale SSH is not in use; verify
   the key name).
 - [ ] From the owner's laptop, `http://<tailscale name>` loads the admin page.
@@ -293,7 +293,7 @@ online.)
 - [ ] Before the hotspot is up, the LCD shows "Getting ready for setup…" with a spinning
   indicator and "This takes about N more seconds", counting down (it updates every few seconds).
   It never looks frozen. Then it shows "Welcome to your photo frame", the network
-  `PhotoFrame-Setup`, a password and a QR code, and "A setup page opens automatically (or open
+  `SlateFrame-Setup`, a password and a QR code, and "A setup page opens automatically (or open
   http://10.42.0.1)".
 - [ ] `sudo -u frame nmcli device wifi list` and `sudo -u frame nmcli device wifi rescan` work
   without a password prompt (polkit rule `pi/polkit/50-slate-frame-networkmanager.rules`).
@@ -305,14 +305,14 @@ online.)
 - [ ] The password shown on the LCD is accepted at the first try (the hotspot is WPA2). If the
   phone says the network is open, note it.
 - [ ] The network list starts with "Choose your WiFi…" and contains the nearby networks seen just
-  before the hotspot started (the home WiFi among them), **not** `PhotoFrame-Setup`. Picking one
+  before the hotspot started (the home WiFi among them), **not** `SlateFrame-Setup`. Picking one
   and typing a password works; so does typing a name in "Or type a network name".
 - [ ] "Show password" shows the typed password in plain text and hides it again when unticked;
   the phone does not auto-capitalise or autocorrect it. The "Hidden network" box works.
 - [ ] **Wrong password:** pick the home network, type a wrong password, Connect. The phone page
   says "Reconnect your phone to your home WiFi — the frame's screen will tell you if it worked."
   Within about a minute the **frame's screen** shows a red "Something went wrong" banner and the
-  `PhotoFrame-Setup` hotspot is back. The previously saved profile (if any) is still listed by
+  `SlateFrame-Setup` hotspot is back. The previously saved profile (if any) is still listed by
   `nmcli connection show`.
 - [ ] **Right password:** submit it. The frame's screen moves on to the "You're all set" card
   (there is no Tailscale step). No password appears in
@@ -323,9 +323,9 @@ online.)
   in an Ethernet cable to the router. Within a few seconds the setup screen moves on (the
   "You're all set" card), `nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device`
   no longer shows `Hotspot` connected, and from a laptop on the LAN
-  `curl -s http://photoframe.local/api/setup/state` contains no `"hotspot"` / password. Reboot
+  `curl -s http://slateframe.local/api/setup/state` contains no `"hotspot"` / password. Reboot
   with the cable in and no WiFi profile: the hotspot never starts.
-- [ ] Ready card (`You're all set`): shows `http://photoframe.local`, `http://<LAN IP>` and, if
+- [ ] Ready card (`You're all set`): shows `http://slateframe.local`, `http://<LAN IP>` and, if
   Tailscale is up, `http://<tailnet name>`, plus a line saying remote access is optional. The QR
   opens the **LAN IP** page. Tapping the card or waiting 60 s goes to the slideshow.
 
@@ -338,19 +338,19 @@ online.)
 
 ## 5. Admin page on port 80
 
-- [ ] From a phone on the same WiFi, `http://photoframe.local` loads the admin page. Also
+- [ ] From a phone on the same WiFi, `http://slateframe.local` loads the admin page. Also
   `http://<LAN IP>` (read the IP from the ready card or `hostname -I`). Both without `:3000`.
-- [ ] `http://photoframe.local:3000` still works.
+- [ ] `http://slateframe.local:3000` still works.
 - [ ] Live updates over port 80: open the admin page on two devices at once, choose a different
   active photo on one, and the frame's slideshow and the other device update without a refresh.
 - [ ] While the hotspot is up (re-trigger it as in section 4): `curl -sI http://10.42.0.1/` from a
-  laptop joined to the `PhotoFrame-Setup` network redirects to the setup page, while on the Pi `curl -sI http://localhost:3000/` still
+  laptop joined to the `SlateFrame-Setup` network redirects to the setup page, while on the Pi `curl -sI http://localhost:3000/` still
   returns `200` and the kiosk keeps running.
 - [ ] **WiFi cannot be changed outside setup:** with the frame in the normal state (slideshow),
   from a laptop on the LAN run
-  `curl -i -X POST -H 'Content-Type: application/json' -d '{"ssid":"test","password":"12345678"}' http://photoframe.local/api/setup/wifi`
-  and the same against `http://photoframe.local:3000/api/setup/wifi`, plus
-  `curl -i http://photoframe.local/api/setup/networks`. Each answers `HTTP/1.1 409` with
+  `curl -i -X POST -H 'Content-Type: application/json' -d '{"ssid":"test","password":"12345678"}' http://slateframe.local/api/setup/wifi`
+  and the same against `http://slateframe.local:3000/api/setup/wifi`, plus
+  `curl -i http://slateframe.local/api/setup/networks`. Each answers `HTTP/1.1 409` with
   `{"error":"Setup is not active"}`, and the frame stays on its WiFi (`nmcli connection show
   --active` unchanged, no new `test` profile).
 - [ ] Right after `sudo systemctl restart slate-frame-server`, `curl -si http://localhost:3000/api/setup/state`
@@ -370,14 +370,14 @@ online.)
 ## 6. WiFi loss behaviour
 
 - [ ] **Startup grace:** with a saved WiFi, `sudo reboot` and watch the LCD from the first frame
-  of the page: the `PhotoFrame-Setup` screen must **not** appear (with photos the frame starts on
+  of the page: the `SlateFrame-Setup` screen must **not** appear (with photos the frame starts on
   the slideshow, possibly with the "No WiFi" label until WiFi joins; without photos the grace is
   5 minutes when a WiFi profile is saved, 60 s when none is).
 - [ ] **Power cut while the router is down** (the whole-house case; SPARE PI ONLY): photos
   present, WiFi saved. Switch the router off, pull the Pi's power, plug the Pi back in and keep
   the router off for **5 minutes**: the slideshow runs with the "No WiFi" label and no setup
   screen. Switch the router on and time it: the frame rejoins (label gone, admin page reachable)
-  within about **6 minutes** of the router coming back, and the `PhotoFrame-Setup` hotspot does
+  within about **6 minutes** of the router coming back, and the `SlateFrame-Setup` hotspot does
   not stay up. Repeat once **without photos** (delete them first): the setup screen may appear
   after 5 minutes, but within about 6 minutes of the router coming back the frame leaves it by
   itself (`journalctl -u slate-frame-server -b | grep 'retrying the saved WiFi'` shows the
@@ -387,7 +387,7 @@ online.)
   "No WiFi — showing saved photos". Switch the router on: the label disappears within a minute
   and the frame is reachable again.
 - [ ] **Reboot the router** (the real-life case) while the frame runs: same result.
-- [ ] **Long outage (≥ 30 min):** keep the router off for 35 minutes. The `PhotoFrame-Setup`
+- [ ] **Long outage (≥ 30 min):** keep the router off for 35 minutes. The `SlateFrame-Setup`
   screen and hotspot appear. Switch the router on while the hotspot is up: within about
   6 minutes the frame drops the hotspot (every 5 minutes, for up to 45 s), rejoins the saved
   WiFi and goes back to the slideshow by itself. During each retry the hotspot is briefly gone;
@@ -533,9 +533,9 @@ tapping. Start from a handed-off frame (section 11) if you can. Time each step a
 moment the person hesitated or asked a question.
 
 - [ ] Plug in. The setup screen appears in about ______ s.
-- [ ] Join `PhotoFrame-Setup` by scanning the QR; the setup page opens by itself.
+- [ ] Join `SlateFrame-Setup` by scanning the QR; the setup page opens by itself.
 - [ ] Choose home WiFi, enter password, Connect. The frame's screen reacts.
-- [ ] The "You're all set" card appears. Open `photoframe.local` on his phone (or scan the QR).
+- [ ] The "You're all set" card appears. Open `slateframe.local` on his phone (or scan the QR).
 - [ ] Upload photos; they show on the frame.
 - [ ] Optional, after the frame is running: admin page → Remote Access → Connect to Tailscale,
   sign in, then share the frame with the owner (admin console → Machines → this frame → Share).
@@ -560,7 +560,7 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   Ctrl-C once anyway and confirm it keeps going. Watch it finish and power off. Output is also in
   `/run/prepare-handoff.log` while the Pi is up. Unplug only after the green LED stops flashing.
 - [ ] Boot the Pi again **without an Ethernet cable** (a cable counts as online, so no setup screen
-  would appear). It shows the WiFi setup screen, `PhotoFrame-Setup`, after about a minute.
+  would appear). It shows the WiFi setup screen, `SlateFrame-Setup`, after about a minute.
 - [ ] Log in at the keyboard (or plug in Ethernet now, after seeing the setup screen) and check (as appropriate for the mode):
   `nmcli connection show` has no WiFi profile, `ls /etc/netplan` is empty and
   `/boot/firmware/network-config` does not exist (nowhere left holding the owner's WiFi password;

@@ -58,7 +58,7 @@ It never reboots by itself.
 ## Flags
 
 ```
-./pi/install.sh --owner-key <file-or-key> [--name photoframe]
+./pi/install.sh --owner-key <file-or-key> [--name slateframe]
                 [--data-partition auto|<device>|none]
                 [--tag vX.Y.Z] [--release-dir <dir> --tag vX.Y.Z]
                 [--writable] [--dry-run]
@@ -66,7 +66,7 @@ It never reboots by itself.
 
 - `--owner-key`: **required**. The owner's SSH *public* key, as a `.pub` file or the key
   line. Private keys are refused.
-- `--name`: hostname, `^[a-z][a-z0-9-]{0,30}$` and not ending in `-`. Default `photoframe`.
+- `--name`: hostname, `^[a-z][a-z0-9-]{0,30}$` and not ending in `-`. Default `slateframe`.
 - `--data-partition`:
   - `auto` (default): use the `FRAMEDATA` partition, or create one in at least 2 GiB of
     unallocated space after the root partition (after growing an unexpanded root to 16 GiB).
@@ -94,8 +94,8 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
 3. Boot, open a terminal (or SSH on the LAN), then:
    ```
    curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/latest/download/bootstrap.sh
-   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
-   bash bootstrap.sh --owner-key ~/owner.pub --name photoframe
+   bash bootstrap.sh --owner-key ~/owner.pub --name slateframe --dry-run   # review
+   bash bootstrap.sh --owner-key ~/owner.pub --name slateframe
    ```
    Run it from the LAN, not over Tailscale: the first run restarts `tailscaled`.
    `bootstrap.sh` takes the same options as `install.sh` (see "Flags") plus `--tag`; see
@@ -103,8 +103,8 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
    change instead, use a checkout:
    ```
    git clone https://github.com/phthalo-dev/slate-frame && cd slate-frame
-   ./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
-   ./pi/install.sh --owner-key ~/owner.pub --name photoframe
+   ./pi/install.sh --owner-key ~/owner.pub --name slateframe --dry-run   # review
+   ./pi/install.sh --owner-key ~/owner.pub --name slateframe
    ```
 4. `sudo reboot`, then test it on your own WiFi, Tailscale and photos. When it works, see
    "Handing the frame over" below.
@@ -218,7 +218,7 @@ Unplug it only after the green LED stops flashing.
 ## First boot (the brother)
 
 Plug it in. For about 15 seconds the screen shows "Getting ready for setup…" with a spinner and
-a countdown, then "join WiFi `PhotoFrame-Setup`" with a QR code and password. On his phone the
+a countdown, then "join WiFi `SlateFrame-Setup`" with a QR code and password. On his phone the
 setup page opens; he picks his WiFi from the list of nearby networks (or types its name), can tick
 "Show password" to check a long password, and the frame's screen says whether it worked. Then the
 "You're all set" card shows the admin page address, `http://<name>.local` (port 80; the app also

@@ -13,11 +13,11 @@ function makeApp(tailscale: TailscaleClient) {
 describe('remote access router', () => {
   it('reports the Tailscale status', async () => {
     const ts = {
-      status: vi.fn(async () => ({ loggedIn: true, hostname: 'photoframe', tailnetIp: '100.64.0.7' })),
+      status: vi.fn(async () => ({ loggedIn: true, hostname: 'slateframe', tailnetIp: '100.64.0.7' })),
       startLogin: vi.fn(),
     };
     const res = await request(makeApp(ts)).get('/api/remote-access');
-    expect(res.body).toEqual({ loggedIn: true, hostname: 'photoframe', tailnetIp: '100.64.0.7' });
+    expect(res.body).toEqual({ loggedIn: true, hostname: 'slateframe', tailnetIp: '100.64.0.7' });
   });
 
   it('returns a sign-in link when not connected', async () => {
