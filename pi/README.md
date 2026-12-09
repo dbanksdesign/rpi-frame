@@ -36,7 +36,7 @@ that release's installer, checks it and runs it (see "Building a frame").
    set to zram only, since a swap file on the overlay would sit in RAM.
 7. **Updater**: `/usr/local/sbin/frame-update`, plus a sudoers rule that lets `frame` run only
    `systemd-run --collect --unit=frame-update /usr/local/sbin/frame-update v…`.
-8. **systemd units** (`pi/units/`): `photo-frame-server.service` and `power-log.service`, plus
+8. **systemd units** (`pi/units/`): `slate-frame-server.service` and `power-log.service`, plus
    the hardware watchdog config.
 9. **NetworkManager**: captive-portal DNS for the setup hotspot, and a polkit rule
    (`pi/polkit/`) that lets `frame` scan, connect and run the hotspot from a service.
@@ -75,7 +75,7 @@ It never reboots by itself.
   - `none`: `/data` is a plain directory and the overlay is **not** enabled.
 - `--tag`: the release to install. Default: the latest published release.
 - `--release-dir`: install from local files instead of GitHub. The directory holds
-  `frame-<tag>.tar.gz` and `.sha256` (from `scripts/make-release.sh`), either directly or in a
+  `slate-frame-<tag>.tar.gz` and `.sha256` (from `scripts/make-release.sh`), either directly or in a
   `<tag>/` subdirectory.
 - `--writable`: maintenance mode. Turns the overlay off (it takes effect after a reboot).
 - `--dry-run`: prints every step, command and file (with owner and mode). It changes nothing
@@ -93,7 +93,7 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
    delete in `cmdline.txt`.
 3. Boot, open a terminal (or SSH on the LAN), then:
    ```
-   curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/latest/download/bootstrap.sh
+   curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/latest/download/bootstrap.sh
    bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
    bash bootstrap.sh --owner-key ~/owner.pub --name photoframe
    ```
@@ -102,7 +102,7 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
    "Installing without a checkout" below for what it does. To install from a branch or a local
    change instead, use a checkout:
    ```
-   git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame
+   git clone https://github.com/phthalo-dev/slate-frame && cd slate-frame
    ./pi/install.sh --owner-key ~/owner.pub --name photoframe --dry-run   # review
    ./pi/install.sh --owner-key ~/owner.pub --name photoframe
    ```
@@ -116,30 +116,30 @@ without `$SUDO_USER`, because the owner key must go to a real login user.
 
 ### Installing without a checkout
 
-Each release has three pairs of assets: the app (`frame-vX.Y.Z.tar.gz`), the installer
-(`frame-installer-vX.Y.Z.tar.gz`: `pi/` without its tests, plus `start.sh`) and `bootstrap.sh`,
+Each release has three pairs of assets: the app (`slate-frame-vX.Y.Z.tar.gz`), the installer
+(`slate-frame-installer-vX.Y.Z.tar.gz`: `pi/` without its tests, plus `start.sh`) and `bootstrap.sh`,
 each with a `.sha256`. `bootstrap.sh` defaults to the release it came from (`--tag vX.Y.Z`
 picks another). It:
 
-1. downloads `frame-installer-<tag>.tar.gz` and its `.sha256` from that GitHub release over HTTPS
+1. downloads `slate-frame-installer-<tag>.tar.gz` and its `.sha256` from that GitHub release over HTTPS
    (redirects must stay HTTPS) and refuses to go on unless the checksum matches and the archive
    holds only plain files and directories under `pi/`, `start.sh` and `VERSION`;
-2. unpacks it, root-owned, to `/usr/local/lib/photo-frame/installer/<tag>`, points
+2. unpacks it, root-owned, to `/usr/local/lib/slate-frame/installer/<tag>`, points
    `installer/current` at it and removes older tags there;
 3. runs `installer/current/pi/install.sh --tag <tag>` with your other arguments, so the app
    release always matches the installer.
 
 With `--dry-run` it installs nothing and needs no root: it unpacks to a temp dir, runs
 `install.sh --dry-run` from there and deletes it. The installer stays on the frame:
-`prepare-handoff.sh` and later re-runs use `/usr/local/lib/photo-frame/installer/current/pi/`
+`prepare-handoff.sh` and later re-runs use `/usr/local/lib/slate-frame/installer/current/pi/`
 (in a checkout, `./pi/` as before). The install summary prints the exact handoff command.
 
 Nothing is piped to a shell: you download `bootstrap.sh`, can read it, then run it. To pin
 the bootstrap itself to a release, fetch it from that release and check it first:
 
 ```
-curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/vX.Y.Z/bootstrap.sh
-curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/vX.Y.Z/bootstrap.sh.sha256
+curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/download/vX.Y.Z/bootstrap.sh
+curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/download/vX.Y.Z/bootstrap.sh.sha256
 sha256sum -c bootstrap.sh.sha256
 ```
 
@@ -185,8 +185,8 @@ When the frame is ready to give away, run this on it at a keyboard, or over SSH 
 (WiFi or Ethernet). **Not over Tailscale**: the script logs Tailscale out part-way through.
 
 ```
-sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos   # review the plan, changes nothing
-sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --clear-photos             # or --keep-photos
+sudo /usr/local/lib/slate-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos   # review the plan, changes nothing
+sudo /usr/local/lib/slate-frame/installer/current/pi/prepare-handoff.sh --clear-photos             # or --keep-photos
 ```
 
 (From a git checkout: `sudo ./pi/prepare-handoff.sh ...`. The install summary prints the path.)
@@ -237,7 +237,7 @@ git tag vX.Y.Z && git push --tags
 ```
 
 The release workflow runs the tests (vitest, the updater, release, installer dry-run, handoff
-and bootstrap suites), builds `frame-vX.Y.Z.tar.gz`, `frame-installer-vX.Y.Z.tar.gz` and
+and bootstrap suites), builds `slate-frame-vX.Y.Z.tar.gz`, `slate-frame-installer-vX.Y.Z.tar.gz` and
 `bootstrap.sh` (each + `.sha256`) and attaches them to the GitHub release. The admin page's
 Update button (and a fresh install) then picks it up, and
 `releases/latest/download/bootstrap.sh` now installs it.
@@ -251,14 +251,14 @@ frame's root-run updater installs. Keep that set of people small: add a reposito
 
 ## Maintaining a frame
 
-On a frame set up with `bootstrap.sh` the installer is in `/usr/local/lib/photo-frame/installer/current/pi/`; in a git
+On a frame set up with `bootstrap.sh` the installer is in `/usr/local/lib/slate-frame/installer/current/pi/`; in a git
 checkout it is `./pi/`. Below, `pi/install.sh` means whichever one the frame has.
 
 ```
-/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable   # turns the overlay off
+/usr/local/lib/slate-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable   # turns the overlay off
 sudo reboot
 # ... make changes (apt upgrade, edit config, re-run install.sh to repair) ...
-/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub              # turns the overlay back on (last step)
+/usr/local/lib/slate-frame/installer/current/pi/install.sh --owner-key ~/owner.pub              # turns the overlay back on (last step)
 sudo reboot
 ```
 
@@ -274,14 +274,14 @@ menu.** The installer writes the token as `overlayroot=tmpfs:recurse=0`, and ras
 disable no longer matches that form, so the menu would leave the frame read-only.
 
 Before step 14 changes anything (before `raspi-config` adds its `overlayroot=tmpfs` token) the
-installer keeps the kernel command line as `cmdline.txt.photo-frame.orig` next to
+installer keeps the kernel command line as `cmdline.txt.slate-frame.orig` next to
 `/boot/firmware/cmdline.txt`. The backup never contains an `overlayroot=` token: it is the
 pre-overlay line, so restoring it boots the frame **writable, with the overlay off**. A re-run
 leaves a clean backup alone; a backup that still has a token (written by an earlier installer
 version, after raspi-config) is replaced by the same line without it, and the old file is kept
-once as `cmdline.txt.photo-frame.orig.old`. The normal way to turn the overlay off is still
+once as `cmdline.txt.slate-frame.orig.old`. The normal way to turn the overlay off is still
 `pi/install.sh --owner-key ~/owner.pub --writable`. Only if a Pi fails to boot after an install, or you cannot log
-in to run that, put the card in another machine and copy `cmdline.txt.photo-frame.orig` over
+in to run that, put the card in another machine and copy `cmdline.txt.slate-frame.orig` over
 `cmdline.txt`; then boot, and re-run the installer to turn the overlay back on.
 
 ## Tests

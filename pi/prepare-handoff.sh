@@ -47,10 +47,10 @@ set -euo pipefail
 if [[ -n "${LC_ALL:-}" ]]; then export LC_ALL=C; else export LC_COLLATE=C; fi
 
 TOTAL_STEPS=7
-SERVER_UNIT="photo-frame-server.service"
+SERVER_UNIT="slate-frame-server.service"
 FRAME_USER="frame"
 # Installed by install.sh; the server unit also runs it before every start.
-OPERATOR_HELPER="/usr/local/lib/photo-frame/tailscale-operator.sh"
+OPERATOR_HELPER="/usr/local/lib/slate-frame/tailscale-operator.sh"
 SAFE_WORD_RE='^[][A-Za-z0-9_./:=@%+,#*-]+$'
 UUID_RE='^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
 SLIDESHOW_DEFAULT='{
@@ -593,7 +593,7 @@ main() {
   parse_args "$@"
   validate_data_dir
   validate_log_path
-  if [[ $DRY -eq 1 ]]; then printf 'photo-frame handoff: dry run, no changes will be made\n'; fi
+  if [[ $DRY -eq 1 ]]; then printf 'slate-frame handoff: dry run, no changes will be made\n'; fi
   step_preflight
   step_stop_server
   step_photos

@@ -63,21 +63,21 @@ also in RAM, everything is lost at the next power cut. The installer sets
 ### 1.2 Install
 
 - [ ] Get a release to install from. Section 7.1 publishes `v0.1.0`; use that tag. For the offline
-  path, on another machine run `gh release download <tag> -R dbanksdesign/rpi-frame -D ~/rel/<tag>`
+  path, on another machine run `gh release download <tag> -R phthalo-dev/slate-frame -D ~/rel/<tag>`
   and copy `~/rel` to the Pi.
 - [ ] From the **LAN**, not over Tailscale:
-  `curl -fsSLO https://github.com/dbanksdesign/rpi-frame/releases/download/<tag>/bootstrap.sh`
+  `curl -fsSLO https://github.com/phthalo-dev/slate-frame/releases/download/<tag>/bootstrap.sh`
   (and `bootstrap.sh.sha256`; `sha256sum -c bootstrap.sh.sha256` says OK). To test an unreleased
-  branch instead, `git clone https://github.com/dbanksdesign/rpi-frame && cd rpi-frame` on that
+  branch instead, `git clone https://github.com/phthalo-dev/slate-frame && cd slate-frame` on that
   branch and use `./pi/install.sh` (without `--tag` unless you pass `--release-dir`) wherever
-  this checklist says `bash bootstrap.sh`, and `./pi/` wherever it says `/usr/local/lib/photo-frame/installer/current/pi/`.
+  this checklist says `bash bootstrap.sh`, and `./pi/` wherever it says `/usr/local/lib/slate-frame/installer/current/pi/`.
 - [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --dry-run` prints "verified
-  sha256 ...", then 14 steps, and changes nothing (`/usr/local/lib/photo-frame/installer` does
+  sha256 ...", then 14 steps, and changes nothing (`/usr/local/lib/slate-frame/installer` does
   not exist yet).
 - [ ] `bash bootstrap.sh --owner-key ~/owner.pub --name photoframe --release-dir ~/rel` (or
   without `--release-dir` to download the app too) runs to the end.
-  `ls -l /usr/local/lib/photo-frame/installer` shows `current -> <tag>` and a root-owned `<tag>/`.
-  The last lines print the handoff command as `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh ...`. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
+  `ls -l /usr/local/lib/slate-frame/installer` shows `current -> <tag>` and a root-owned `<tag>/`.
+  The last lines print the handoff command as `sudo /usr/local/lib/slate-frame/installer/current/pi/prepare-handoff.sh ...`. Step 2 first prints "growing the root partition ... from ~5000 MiB to 16384
   MiB" and "ok: root filesystem is now ... MiB", then "creating a partition on ...", and the
   card still works afterwards (`df -h /` shows about 16 GiB). Step 3's apt run has room.
   Step 13 ends with "the server passed its health check". The last line says to reboot; the
@@ -96,20 +96,20 @@ also in RAM, everything is lost at the next power cut. The installer sets
 - [ ] Step 10 printed **no** "another sshd setting overrides PasswordAuthentication" warning.
   `sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'`
   says `no` for all three (Imager leaves `50-cloud-init.conf` with `PasswordAuthentication yes`;
-  the installer's `00-photo-frame.conf` must sort before it). From the laptop,
+  the installer's `00-slate-frame.conf` must sort before it). From the laptop,
   `ssh -o PubkeyAuthentication=no pi@photoframe.local` is refused without a password prompt.
 - [ ] Step 12: `/etc/cloud/cloud-init.disabled` exists and
   `ls /boot/firmware/{user-data,network-config,meta-data}` finds none of them.
-- [ ] `cat /etc/rpi/swap.conf.d/photo-frame.conf` says `Mechanism=zram`. After the reboot in 1.3,
+- [ ] `cat /etc/rpi/swap.conf.d/slate-frame.conf` says `Mechanism=zram`. After the reboot in 1.3,
   `swapon --show` lists only `/dev/zram0` (no loop device / `/var/swap`).
 - [ ] `lsblk -f` shows an ext4 partition labelled `FRAMEDATA`.
-- [ ] `ls -l /boot/firmware/cmdline.txt.photo-frame.orig` exists and `head -1` of it is the
+- [ ] `ls -l /boot/firmware/cmdline.txt.slate-frame.orig` exists and `head -1` of it is the
   pre-overlay command line: no `overlayroot=` token, has `root=`, and otherwise the same as the
   first line of `/boot/firmware/cmdline.txt` without its `overlayroot=tmpfs:recurse=0` token. It
   is the installer's backup from before step 14 changed anything (before raspi-config adds its
   token); restoring it boots writable with the overlay off. A re-run leaves it alone (a backup
   with a token, from an earlier installer version, is cleaned and the old file kept as
-  `cmdline.txt.photo-frame.orig.old`).
+  `cmdline.txt.slate-frame.orig.old`).
 - [ ] Re-run the same command. It finishes again without errors, without growing root again and
   without a second partition (idempotent). Fail: `pi/install.sh`, functions
   `step_data_partition`, `grow_root`, `create_partition` and `migrate_netplan`.
@@ -138,9 +138,9 @@ also in RAM, everything is lost at the next power cut. The installer sets
   **does not** (the root really is in RAM). Remove the first two with `sudo rm`.
 - [ ] `systemctl --failed` is empty. `systemctl list-units --type=mount | grep -i fail` is empty.
 - [ ] Round trip **with the installer, never the raspi-config menu** (its disable does not match
-  the `recurse=0` token): `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable`, `sudo reboot`:
+  the `recurse=0` token): `/usr/local/lib/slate-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable`, `sudo reboot`:
   `/proc/cmdline` has no `overlayroot=` token and `echo x | sudo tee /etc/writable-test` still
-  exists after another reboot. Remove it. Then re-run `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub`
+  exists after another reboot. Remove it. Then re-run `/usr/local/lib/slate-frame/installer/current/pi/install.sh --owner-key ~/owner.pub`
   and `sudo reboot` to turn the overlay back on (README, "Maintaining a frame"): `/proc/cmdline`
   has `overlayroot=tmpfs:recurse=0` exactly once again. A normal run with the overlay on must
   **refuse** (preflight): confirm that message once.
@@ -148,9 +148,9 @@ also in RAM, everything is lost at the next power cut. The installer sets
 > **If this fails:** `/data` shows `overlay` or the files vanish: `pi/install.sh`,
 > `cmdline_overlay_enable` and `step_overlay`; `/boot/firmware/cmdline.txt` (first line);
 > `raspi-config nonint enable_overlayfs` (verify what it wrote). To get the card writable again,
-> use `/usr/local/lib/photo-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable` and reboot. If you cannot log in, edit
+> use `/usr/local/lib/slate-frame/installer/current/pi/install.sh --owner-key ~/owner.pub --writable` and reboot. If you cannot log in, edit
 > `/boot/firmware/cmdline.txt` on another machine and remove every `overlayroot=tmpfs...` token,
-> or copy `cmdline.txt.photo-frame.orig` over it: that backup has no `overlayroot=` token, so the
+> or copy `cmdline.txt.slate-frame.orig` over it: that backup has no `overlayroot=` token, so the
 > frame boots writable with the overlay off (check its first line has `root=` first).
 
 ### 1.4 Boot ordering after a power cut
@@ -167,7 +167,7 @@ come back here after it).
   "state file not found" or "starting from scratch"). `systemd-analyze critical-chain
   NetworkManager.service` lists the bind mount units ahead of NetworkManager (verify).
 - [ ] `date` is sane after boot (fake-hwclock restores from `/data/system`, drop-in
-  `pi/templates/fake-hwclock-photo-frame.conf`).
+  `pi/templates/fake-hwclock-slate-frame.conf`).
 
 > **If this fails:** `/etc/fstab` lines for the two bind mounts (they carry
 > `x-systemd.before=NetworkManager.service` / `tailscaled.service`), `pi/install.sh`
@@ -201,7 +201,7 @@ come back here after it).
 - [ ] `sudo -u frame env DISPLAY=:0 XAUTHORITY=/home/frame/.Xauthority xset q | grep -iE 'timeout|DPMS|Monitor'`: screen saver
   `timeout: 0` and DPMS timeouts all 0 (verify the auth works; otherwise read it from a keyboard
   session). Leave the frame an hour and confirm the screen never blanks.
-- [ ] `loginctl list-sessions` shows `frame` in an X11 session; `cat /etc/lightdm/lightdm.conf.d/50-photo-frame.conf`
+- [ ] `loginctl list-sessions` shows `frame` in an X11 session; `cat /etc/lightdm/lightdm.conf.d/50-slate-frame.conf`
   names `rpd-x` (no `@XSESSION@` left). `grep -E '^(user|autologin|greeter)-session' /etc/lightdm/lightdm.conf`
   shows `rpd-x` and `pi-greeter-x` (raspi-config's W1), not `rpd-labwc`. `pgrep -a labwc` prints
   nothing. `pgrep -a unclutter` and `pgrep -a chromium | head -1` show them running.
@@ -213,7 +213,7 @@ come back here after it).
   says "Monitor is Off". Press it again ("Turn display on"): the picture returns and `xset q`
   says "Monitor is On". Reload the admin page: the button colour still matches. A 500 / alert here means the server
   cannot read the X cookie: check `ProtectHome=read-only` and `XAUTHORITY` in
-  `pi/units/photo-frame-server.service` and that `/home/frame/.Xauthority` exists.
+  `pi/units/slate-frame-server.service` and that `/home/frame/.Xauthority` exists.
 - [ ] **Screen orientation**: on the admin page, Slideshow Settings → Screen Orientation →
   "Portrait". Within a couple of seconds the LCD turns and Chromium fills the tall screen (no
   black band, nothing cut off at the edge, no orange message under the control). If the picture is
@@ -233,7 +233,7 @@ come back here after it).
   production tarball runs without running `npm` on the frame.
 
 > **If this fails:** `pi/install.sh` `step_kiosk`; `/home/frame/.config/lxsession/rpd-x/autostart`
-> (should be one line pointing to `/usr/local/lib/photo-frame/start.sh`); `journalctl -u photo-frame-server -b`;
+> (should be one line pointing to `/usr/local/lib/slate-frame/start.sh`); `journalctl -u slate-frame-server -b`;
 > `/etc/lightdm/lightdm.conf` (autologin lines).
 
 ---
@@ -247,8 +247,8 @@ Tailscale is optional: setup never waits for it. It is connected from the admin 
   page, **Remote Access** says it is optional and shows "Connect to Tailscale". (To redo it later:
   `sudo tailscale logout`; the panel shows the button again after a page reload.)
 - [ ] Operator survives a logout (SPARE PI ONLY): `sudo tailscale logout`, then
-  `sudo systemctl restart photo-frame-server`. `tailscale debug prefs | grep -i operator` still
-  shows `frame` (verify the key name), `journalctl -u photo-frame-server -b | grep tailscale-operator`
+  `sudo systemctl restart slate-frame-server`. `tailscale debug prefs | grep -i operator` still
+  shows `frame` (verify the key name), `journalctl -u slate-frame-server -b | grep tailscale-operator`
   shows "operator is frame" (the unit's `ExecStartPre` helper re-sets it on every start), and
   **Connect to Tailscale** on the admin page shows a sign-in link and QR within about 15 s.
 - [ ] Open the link (or scan the QR with another device) and sign in to the **brother** tailnet.
@@ -269,10 +269,10 @@ Tailscale is optional: setup never waits for it. It is connected from the admin 
   access to the frame's ports 22 and 80. Record it in section 12.
 
 > **If this fails:** the sign-in link never appears (the panel shows a red "Could not get a
-> Tailscale sign-in link"): `journalctl -u photo-frame-server -b | grep -i remote-access`,
+> Tailscale sign-in link"): `journalctl -u slate-frame-server -b | grep -i remote-access`,
 > `server/setup/tailscale.ts` (`tailscale up` is run as `frame`),
-> `tailscale set --operator=frame` (installer step 4, and `/usr/local/lib/photo-frame/tailscale-operator.sh`
-> from `pi/units/tailscale-operator.sh`, run by the unit's `ExecStartPre`), `pi/units/photo-frame-server.service`.
+> `tailscale set --operator=frame` (installer step 4, and `/usr/local/lib/slate-frame/tailscale-operator.sh`
+> from `pi/units/tailscale-operator.sh`, run by the unit's `ExecStartPre`), `pi/units/slate-frame-server.service`.
 > "Access denied: checkprefs access denied" in the journal means the operator is not set.
 
 ---
@@ -281,7 +281,7 @@ Tailscale is optional: setup never waits for it. It is connected from the admin 
 
 Re-trigger the setup screen without a handoff (SPARE PI ONLY): use a keyboard (or Ethernet only to
 type the commands; unplug the cable before the restart), note the saved WiFi's name with `nmcli -t -f NAME,TYPE connection show`, then
-`sudo nmcli connection delete "<that name>"` **and** `sudo systemctl restart photo-frame-server`
+`sudo nmcli connection delete "<that name>"` **and** `sudo systemctl restart slate-frame-server`
 (or reboot). Deleting the profile alone is not enough: a frame that is already running with photos
 stays on the slideshow with the "No WiFi" label for 30 minutes. After the restart the setup phase
 starts at "no WiFi" and the hotspot appears about 15 seconds later. (That needs **no** other saved
@@ -296,7 +296,7 @@ online.)
   `PhotoFrame-Setup`, a password and a QR code, and "A setup page opens automatically (or open
   http://10.42.0.1)".
 - [ ] `sudo -u frame nmcli device wifi list` and `sudo -u frame nmcli device wifi rescan` work
-  without a password prompt (polkit rule `pi/polkit/50-photo-frame-networkmanager.rules`).
+  without a password prompt (polkit rule `pi/polkit/50-slate-frame-networkmanager.rules`).
 - [ ] **iPhone:** scan the QR (or join manually with the on-screen password). The captive-portal
   sheet opens by itself with "Connect your frame to WiFi".
 - [ ] **Android:** same; a "Sign in to network" notification opens the page.
@@ -316,7 +316,7 @@ online.)
   `nmcli connection show`.
 - [ ] **Right password:** submit it. The frame's screen moves on to the "You're all set" card
   (there is no Tailscale step). No password appears in
-  `journalctl -u photo-frame-server -b`.
+  `journalctl -u slate-frame-server -b`.
 - [ ] **Hidden SSID:** hide the SSID in the router (or use a second hidden network), submit it
   with the "Hidden network" box ticked. It joins. Unhide the SSID afterwards.
 - [ ] **Ethernet fallback:** re-trigger the setup screen (above), and while the hotspot is up plug
@@ -329,9 +329,9 @@ online.)
   Tailscale is up, `http://<tailnet name>`, plus a line saying remote access is optional. The QR
   opens the **LAN IP** page. Tapping the card or waiting 60 s goes to the slideshow.
 
-> **If this fails:** `journalctl -u photo-frame-server -b`, `journalctl -b -u NetworkManager`,
+> **If this fails:** `journalctl -u slate-frame-server -b`, `journalctl -b -u NetworkManager`,
 > `server/setup/nmcli.ts`, `server/setup/setupService.ts`, polkit: `journalctl -b | grep -i polkit`.
-> Captive page not opening: `/etc/NetworkManager/dnsmasq-shared.d/photo-frame-captive.conf`
+> Captive page not opening: `/etc/NetworkManager/dnsmasq-shared.d/slate-frame-captive.conf`
 > must contain `address=/#/10.42.0.1`.
 
 ---
@@ -353,17 +353,17 @@ online.)
   `curl -i http://photoframe.local/api/setup/networks`. Each answers `HTTP/1.1 409` with
   `{"error":"Setup is not active"}`, and the frame stays on its WiFi (`nmcli connection show
   --active` unchanged, no new `test` profile).
-- [ ] Right after `sudo systemctl restart photo-frame-server`, `curl -si http://localhost:3000/api/setup/state`
+- [ ] Right after `sudo systemctl restart slate-frame-server`, `curl -si http://localhost:3000/api/setup/state`
   answers `503` with `{"error":"starting"}` for the first moment, then `200`; the kiosk does not
   flash the setup screen during the restart.
-- [ ] Port-80 bind fallback (SPARE PI ONLY): `sudo systemctl stop photo-frame-server`, then in a
-  second session `sudo python3 -m http.server 80`, then `sudo systemctl start photo-frame-server`.
-  `journalctl -u photo-frame-server -b | tail` shows "Could not listen on port 80 ... admin stays
+- [ ] Port-80 bind fallback (SPARE PI ONLY): `sudo systemctl stop slate-frame-server`, then in a
+  second session `sudo python3 -m http.server 80`, then `sudo systemctl start slate-frame-server`.
+  `journalctl -u slate-frame-server -b | tail` shows "Could not listen on port 80 ... admin stays
   on port 3000". `curl -s http://localhost:3000/api/setup/state` shows `"adminPort":3000`. Stop the
-  python server and `sudo systemctl restart photo-frame-server`: `adminPort` is `80` again.
+  python server and `sudo systemctl restart slate-frame-server`: `adminPort` is `80` again.
 
 > **If this fails:** `AmbientCapabilities=CAP_NET_BIND_SERVICE` in
-> `pi/units/photo-frame-server.service`; `server/index.ts` (the port-80 listener).
+> `pi/units/slate-frame-server.service`; `server/index.ts` (the port-80 listener).
 
 ---
 
@@ -380,7 +380,7 @@ online.)
   within about **6 minutes** of the router coming back, and the `PhotoFrame-Setup` hotspot does
   not stay up. Repeat once **without photos** (delete them first): the setup screen may appear
   after 5 minutes, but within about 6 minutes of the router coming back the frame leaves it by
-  itself (`journalctl -u photo-frame-server -b | grep 'retrying the saved WiFi'` shows the
+  itself (`journalctl -u slate-frame-server -b | grep 'retrying the saved WiFi'` shows the
   retries, one line each).
 - [ ] **Short outage (< 30 min), photos present:** switch the router off (or move the frame out of
   range). The slideshow keeps going with a small bottom-right label
@@ -405,7 +405,7 @@ online.)
 
 ## 7. Updates and rollback
 
-The update check talks to the real public repo `dbanksdesign/rpi-frame`, so every test release
+The update check talks to the real public repo `phthalo-dev/slate-frame`, so every test release
 below is a **real public release**. A frame in the field with an update check (every 6 h, 5 min
 cache) could see them. Keep the bad release (7.4) up for minutes, not days, and only do this with
 nobody's frame on an older version waiting for an update.
@@ -414,7 +414,7 @@ nobody's frame on an older version waiting for an update.
 
 - [ ] On `main` (after the branch is merged): `git tag v0.1.0 && git push --tags`. The "Release"
   workflow (`.github/workflows/release.yml`, arm64 runner) goes green and the release has
-  `frame-v0.1.0.tar.gz` and `frame-v0.1.0.tar.gz.sha256`. The tag must be newer than any version
+  `slate-frame-v0.1.0.tar.gz` and `slate-frame-v0.1.0.tar.gz.sha256`. The tag must be newer than any version
   the frame already runs.
 - [ ] Install a frame from it (section 1.2, offline `--release-dir` or the default
   `bash bootstrap.sh --owner-key ~/owner.pub` with that release's `bootstrap.sh`, which also fetches the app). Admin page "Software
@@ -445,7 +445,7 @@ nobody's frame on an older version waiting for an update.
 - [ ] `sudo -u frame sudo -n -l` lists only the `systemd-run --collect --unit=frame-update
   /usr/local/sbin/frame-update v[0-9]*` rule.
 - [ ] `sudo -u frame sudo -n /bin/true` **fails** ("a password is required" or similar).
-- [ ] `sudo visudo -cf /etc/sudoers.d/photo-frame-update` reports it parses.
+- [ ] `sudo visudo -cf /etc/sudoers.d/slate-frame-update` reports it parses.
 
 ### 7.4 A bad release and rollback (throwaway branch)
 
@@ -463,7 +463,7 @@ nobody's frame on an older version waiting for an update.
   not list `frame-update` (it was started with `--collect`).
 - [ ] A later good update still works: tag `v0.1.3` from `main` (trivial change) and update, or at
   least press **Update** on the next trivial release.
-- [ ] Clean up: `gh release delete v0.1.2 --cleanup-tag --yes -R dbanksdesign/rpi-frame`;
+- [ ] Clean up: `gh release delete v0.1.2 --cleanup-tag --yes -R phthalo-dev/slate-frame`;
   `git push origin :refs/tags/v0.1.2` if the tag is left; delete the throwaway branch. **Leave
   the frame on the good version** (`cat /data/current/VERSION` is not `v0.1.2`). If the frame
   was left on a bad version, run `sudo systemd-run --collect --unit=frame-update
@@ -471,7 +471,7 @@ nobody's frame on an older version waiting for an update.
 
 > **If this fails:** `pi/updater/frame-update.sh` (exit codes: 0 ok, 2 refused layout, 10
 > download/verify, 11 health failure rolled back, 12 already running); `/data/update-status.json`;
-> `journalctl -u frame-update`; `server/update/updateService.ts`; `/etc/sudoers.d/photo-frame-update`.
+> `journalctl -u frame-update`; `server/update/updateService.ts`; `/etc/sudoers.d/slate-frame-update`.
 
 ---
 
@@ -553,8 +553,8 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   status and the journal: `cp /data/log/power-log.csv ~/power-log-<date>.csv` (and `scp` it away),
   then fill in section 12.
 
-- [ ] `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos` lists the plan and changes nothing.
-- [ ] `sudo /usr/local/lib/photo-frame/installer/current/pi/prepare-handoff.sh --clear-photos` (or `--keep-photos`). Type `handoff` when
+- [ ] `sudo /usr/local/lib/slate-frame/installer/current/pi/prepare-handoff.sh --dry-run --clear-photos` lists the plan and changes nothing.
+- [ ] `sudo /usr/local/lib/slate-frame/installer/current/pi/prepare-handoff.sh --clear-photos` (or `--keep-photos`). Type `handoff` when
   asked. **Do not press Ctrl-C after confirming**: once it starts, the script ignores Ctrl-C
   (and a dropped session), because stopping it half-way would leave the frame half-wiped. Press
   Ctrl-C once anyway and confirm it keeps going. Watch it finish and power off. Output is also in
@@ -572,7 +572,7 @@ SPARE PI ONLY (this wipes it). Run at a keyboard or over SSH on the **LAN**, nev
   the installed release still runs (`readlink /data/current`).
 - [ ] Delete the machine from the Tailscale admin console
   (`https://login.tailscale.com/admin/machines`). Logging out does not always remove it.
-- [ ] The photo-frame server still starts after the wipe: join WiFi through the setup page, the
+- [ ] The slate-frame server still starts after the wipe: join WiFi through the setup page, the
   slideshow (empty or with the kept photos) comes up.
 - [ ] **Tailscale login after the handoff** (this is where the operator setting matters): boot the
   handed-off frame on a **different** WiFi than the one used before (a phone hotspot works), join

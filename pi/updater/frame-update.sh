@@ -19,8 +19,8 @@ fi
 TAG="$1"
 
 DATA="${FRAME_DATA_DIR:-/data}"
-BASE="${FRAME_RELEASE_BASE_URL:-https://github.com/dbanksdesign/rpi-frame/releases/download}"
-SERVICE="${FRAME_SERVICE:-photo-frame-server}"
+BASE="${FRAME_RELEASE_BASE_URL:-https://github.com/phthalo-dev/slate-frame/releases/download}"
+SERVICE="${FRAME_SERVICE:-slate-frame-server}"
 HEALTH_URL="${FRAME_HEALTH_URL:-http://localhost:3000/api/health}"
 HEALTH_TIMEOUT="${FRAME_HEALTH_TIMEOUT:-60}"
 HEALTH_INTERVAL="${FRAME_HEALTH_INTERVAL:-2}"
@@ -226,9 +226,9 @@ point_current_at() { # <relative target>
 write_status running "Downloading…"
 mkdir -p "$RELEASES"
 TMPDIR_DL="$(mktemp -d "$RELEASES/.tmp-$TAG-XXXXXX")"
-TARBALL="$TMPDIR_DL/frame-$TAG.tar.gz"
+TARBALL="$TMPDIR_DL/slate-frame-$TAG.tar.gz"
 SUMFILE="$TARBALL.sha256"
-URL="$BASE/$TAG/frame-$TAG.tar.gz"
+URL="$BASE/$TAG/slate-frame-$TAG.tar.gz"
 
 # https only (plus file:// so the offline tests work); redirects must stay https.
 CURL_DL=(curl -fsSL --retry 2 --connect-timeout 15 --max-time 600 --proto '=https,file' --proto-redir '=https')

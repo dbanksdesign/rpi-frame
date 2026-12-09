@@ -18,7 +18,7 @@ const PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Photo Frame WiFi setup</title>
+<title>Slate Frame WiFi setup</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #111; color: #eee; }
   main { max-width: 420px; margin: 0 auto; }

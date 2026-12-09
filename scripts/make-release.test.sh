@@ -51,11 +51,11 @@ t_contents() {
   new_project
   run_release v1.2.3 --skip-build --skip-install
   assert_eq "$RC" 0 "exit code"
-  local tgz="$OUTD/frame-v1.2.3.tar.gz" sum="$OUTD/frame-v1.2.3.tar.gz.sha256"
+  local tgz="$OUTD/slate-frame-v1.2.3.tar.gz" sum="$OUTD/slate-frame-v1.2.3.tar.gz.sha256"
   assert_true "tarball exists" test -f "$tgz"
   assert_true "sha256 exists" test -f "$sum"
-  assert_eq "$(cat "$sum")" "$(sha_of "$tgz")  frame-v1.2.3.tar.gz" "sha256 file content"
-  assert_true "sha256 format" grep -Eq '^[0-9a-f]{64}  frame-v1\.2\.3\.tar\.gz$' "$sum"
+  assert_eq "$(cat "$sum")" "$(sha_of "$tgz")  slate-frame-v1.2.3.tar.gz" "sha256 file content"
+  assert_true "sha256 format" grep -Eq '^[0-9a-f]{64}  slate-frame-v1\.2\.3\.tar\.gz$' "$sum"
   local list e
   list="$(tar -tzf "$tgz")"
   for e in dist/server/index.js dist/client/index.html package.json package-lock.json VERSION; do
@@ -89,16 +89,16 @@ t_twice() {
   run_release v1.2.3 --skip-build --skip-install
   run_release v1.2.3 --skip-build --skip-install
   assert_eq "$RC" 0 "second run exit"
-  assert_eq "$(ls "$OUTD" | LC_ALL=C sort | tr '\n' ' ')" "bootstrap.sh bootstrap.sh.sha256 frame-installer-v1.2.3.tar.gz frame-installer-v1.2.3.tar.gz.sha256 frame-v1.2.3.tar.gz frame-v1.2.3.tar.gz.sha256 " "outputs"
-  assert_eq "$(cat "$OUTD/frame-v1.2.3.tar.gz.sha256")" "$(sha_of "$OUTD/frame-v1.2.3.tar.gz")  frame-v1.2.3.tar.gz" "sha matches after rerun"
+  assert_eq "$(ls "$OUTD" | LC_ALL=C sort | tr '\n' ' ')" "bootstrap.sh bootstrap.sh.sha256 slate-frame-installer-v1.2.3.tar.gz slate-frame-installer-v1.2.3.tar.gz.sha256 slate-frame-v1.2.3.tar.gz slate-frame-v1.2.3.tar.gz.sha256 " "outputs"
+  assert_eq "$(cat "$OUTD/slate-frame-v1.2.3.tar.gz.sha256")" "$(sha_of "$OUTD/slate-frame-v1.2.3.tar.gz")  slate-frame-v1.2.3.tar.gz" "sha matches after rerun"
 }
 
 t_installer_bundle() {
   new_project
   run_release v1.2.3 --skip-build --skip-install
   assert_eq "$RC" 0 "exit code"
-  local tgz="$OUTD/frame-installer-v1.2.3.tar.gz" sum="$OUTD/frame-installer-v1.2.3.tar.gz.sha256" boot="$OUTD/bootstrap.sh"
-  assert_eq "$(cat "$sum")" "$(sha_of "$tgz")  frame-installer-v1.2.3.tar.gz" "installer sha256 file content"
+  local tgz="$OUTD/slate-frame-installer-v1.2.3.tar.gz" sum="$OUTD/slate-frame-installer-v1.2.3.tar.gz.sha256" boot="$OUTD/bootstrap.sh"
+  assert_eq "$(cat "$sum")" "$(sha_of "$tgz")  slate-frame-installer-v1.2.3.tar.gz" "installer sha256 file content"
   assert_eq "$(cat "$boot.sha256")" "$(sha_of "$boot")  bootstrap.sh" "bootstrap sha256 file content"
   local list e
   list="$(tar -tzf "$tgz")"
@@ -161,11 +161,11 @@ except OSError:
 STUB
   fi
   chmod +x "$stubs"/*
-  cp "$OUTD"/frame-v1.2.3.tar.gz "$OUTD"/frame-v1.2.3.tar.gz.sha256 "$SB/srv/v1.2.3/"
+  cp "$OUTD"/slate-frame-v1.2.3.tar.gz "$OUTD"/slate-frame-v1.2.3.tar.gz.sha256 "$SB/srv/v1.2.3/"
   (
     export REAL_CURL FRAME_DATA_DIR="$data" FRAME_LOCK_FILE="$SB/lock/frame-update.lock" \
       FRAME_RELEASE_BASE_URL="file://$SB/srv" FRAME_HEALTH_URL="http://health.test/api/health" \
-      FRAME_HEALTH_TIMEOUT=2 FRAME_HEALTH_INTERVAL=1 FRAME_SERVICE=photo-frame-server
+      FRAME_HEALTH_TIMEOUT=2 FRAME_HEALTH_INTERVAL=1 FRAME_SERVICE=slate-frame-server
     PATH="$stubs:$PATH" bash "$UPDATER" v1.2.3 > "$SB/upd.txt" 2>&1
     echo $? > "$SB/upd.rc"
   )

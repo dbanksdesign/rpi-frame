@@ -55,10 +55,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$TAG" \
-            "release-out/frame-$TAG.tar.gz" \
-            "release-out/frame-$TAG.tar.gz.sha256" \
-            "release-out/frame-installer-$TAG.tar.gz" \
-            "release-out/frame-installer-$TAG.tar.gz.sha256" \
+            "release-out/slate-frame-$TAG.tar.gz" \
+            "release-out/slate-frame-$TAG.tar.gz.sha256" \
+            "release-out/slate-frame-installer-$TAG.tar.gz" \
+            "release-out/slate-frame-installer-$TAG.tar.gz.sha256" \
             "release-out/bootstrap.sh" \
             "release-out/bootstrap.sh.sha256" \
             --title "$TAG" \

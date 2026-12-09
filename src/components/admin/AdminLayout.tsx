@@ -16,7 +16,7 @@ function AdminHeader() {
           <span className={header.mark} aria-hidden="true">
             <Icon size="md">{frameGlyph}</Icon>
           </span>
-          <h1 className={header.title}>Photo Frame</h1>
+          <h1 className={header.title}>Slate Frame</h1>
         </div>
         <nav className={header.nav} aria-label="Pages">
           {PAGES.map((p) => (
